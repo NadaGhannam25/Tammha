@@ -457,11 +457,11 @@
     const od = [];
     db.projects.forEach((p) => p.tasks.forEach((t, i) => { if (isOverdue(t)) od.push({ p, t, i }); }));
     od.sort((a, b) => String(a.t.due).localeCompare(String(b.t.due)));
-    qs('#svOverdue').innerHTML = od.length ? `<ul class="sv-list">${od.map(({ p, t, i }) => `<li><button class="sv-list__row" data-task="${esc(p.id)}|${i}" type="button"><span class="sv-list__main"><strong>${esc(L(t.title))}</strong><small>${esc(L(p.name))} · ${esc(person(t.who))}</small></span><span class="sv-late sv-nowrap">${fmtShort(t.due)}</span></button></li>`).join('')}</ul>` : empty(T('لا توجد مهام متأخرة', 'No overdue tasks'), T('تظهر هنا مهام الفرق التي تجاوزت موعد تسليمها.', 'Team tasks past their due date appear here.'));
+    qs('#svOverdue').innerHTML = od.length ? `<ul class="sv-list">${od.map(({ p, t, i }) => `<li><button class="sv-list__row" data-task="${esc(p.id)}|${i}" type="button"><span class="sv-list__main"><strong>${esc(L(t.title))}</strong><small>${esc(L(p.name))}</small></span><span class="sv-late sv-nowrap">${fmtShort(t.due)}</span></button></li>`).join('')}</ul>` : empty(T('لا توجد مهام متأخرة', 'No overdue tasks'), T('تظهر هنا مهام الفرق التي تجاوزت موعد تسليمها.', 'Team tasks past their due date appear here.'));
     qsa('[data-task]').forEach((b) => b.addEventListener('click', () => { const [pid, i] = b.dataset.task.split('|'); openTask(project(pid), Number(i)); }));
 
     const fb = db.feedback.filter((f) => project(f.project)).slice(0, 3);
-    qs('#svActivity').innerHTML = fb.length ? `<ul class="sv-feed">${fb.map((f) => `<li><div class="sv-feed__meta"><strong>${esc(L(project(f.project).name))}</strong><span>${fmtShort(f.date)}</span></div><p>${esc(f.text || (f.status && REVIEW[f.status] ? L(REVIEW[f.status].label) : ''))}</p></li>`).join('')}</ul>` : empty(T('لا توجد ملاحظات بعد', 'No feedback yet'), T('تظهر هنا آخر ملاحظاتك للفرق.', 'Your latest feedback to the teams appears here.'));
+    qs('#svActivity').innerHTML = fb.length ? `<ul class="sv-feed">${fb.map((f) => `<li><div class="sv-feed__meta sv-feed__meta--split"><strong>${esc(L(project(f.project).name))}</strong><span>${fmtShort(f.date)}</span></div><p>${esc(f.text || (f.status && REVIEW[f.status] ? L(REVIEW[f.status].label) : ''))}</p></li>`).join('')}</ul>` : empty(T('لا توجد ملاحظات بعد', 'No feedback yet'), T('تظهر هنا آخر ملاحظاتك للفرق.', 'Your latest feedback to the teams appears here.'));
   }
 
   // the calendar (same as the student's): meetings, stage deadlines and task due dates of the projects
@@ -480,33 +480,29 @@
   // ----- Projects + requests -----
   function renderProjects() {
     const tabs = qsa('[data-view]');
-    let view = params.get('view') || 'all';
+    // supervision requests: a strip above the projects, only while there are requests (no empty box)
+    const askedRequests = params.get('view') === 'requests';
+    let reqOpen = askedRequests;
+    let view = askedRequests ? 'all' : (params.get('view') || 'all');
     const VIEW_STATUS = { progress: 'IN_PROGRESS', completed: 'COMPLETED' };
-    const counts = { all: db.projects.length, progress: db.projects.filter((p) => p.status === 'IN_PROGRESS').length, completed: db.projects.filter((p) => p.status === 'COMPLETED').length, requests: db.requests.length };
-    tabs.forEach((t) => { const c = t.querySelector('[data-count]'); if (c) c.textContent = counts[t.dataset.view]; });
     const draw = () => {
       tabs.forEach((t) => { const on = t.dataset.view === view; t.classList.toggle('is-active', on); t.setAttribute('aria-selected', String(on)); });
       const grid = qs('#svProjectsGrid'), reqs = qs('#svRequests');
-      grid.hidden = view === 'requests'; reqs.hidden = view !== 'requests';
-      if (view === 'requests') {
-        reqs.innerHTML = db.requests.length ? db.requests.map((r) => `<article class="sv-request">
+      reqs.hidden = !db.requests.length;
+      reqs.classList.toggle('is-open', reqOpen);
+      reqs.innerHTML = db.requests.length ? `<button aria-expanded="${reqOpen}" class="sv-requests__bar" data-toggle-requests type="button"><span>${esc(T(`طلبات إشراف جديدة (${db.requests.length})`, `New supervision requests (${db.requests.length})`))}</span><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></button><div class="sv-requests__list">` + db.requests.map((r) => `<article class="sv-request">
           <div class="project-identity"><span class="project-identity__logo"><img alt="" src="assets/tammha-mark.png"/></span><div class="project-identity__text"><h2>${esc(r.name)}</h2><p>${T('مقدّم الطلب', 'Requested by')}: ${esc(person(r.leader))}</p></div><span class="sv-request__date">${T('أُرسل', 'Sent')} ${fmtDate(r.date)}</span></div>
           ${r.desc ? `<p class="sv-request__desc">${esc(r.desc)}</p>` : ''}
-          <p class="sv-muted">${T('تظهر تفاصيل المشروع وفريقه بعد قبول الإشراف.', 'The project details and team appear after you accept supervision.')}</p>
           <div class="sv-request__actions"><button class="sv-btn sv-btn--ghost" data-request-details="${esc(r.id)}" type="button">${T('التفاصيل', 'Details')}</button><button class="sv-btn sv-btn--ghost" data-reject="${esc(r.id)}" type="button">${T('رفض', 'Reject')}</button><button class="sv-btn" data-accept="${esc(r.id)}" type="button">${T('قبول الإشراف', 'Accept supervision')}</button></div>
-        </article>`).join('') : empty(T('لا توجد طلبات إشراف', 'No supervision requests'), T('ستظهر هنا طلبات قادة الفرق.', 'Requests from team leaders appear here.'));
-        qsa('[data-accept]').forEach((b) => b.addEventListener('click', () => accept(b)));
-        qsa('[data-request-details]').forEach((b) => b.addEventListener('click', () => openRequest(b.dataset.requestDetails)));
-        qsa('[data-reject]').forEach((b) => b.addEventListener('click', () => reject(b.dataset.reject)));
-      } else {
-        const list = db.projects.filter((p) => view === 'all' || p.status === VIEW_STATUS[view]);
-        grid.innerHTML = list.length ? list.map(projectListCard).join('') : empty(T('لا توجد مشاريع هنا', 'No projects here'), T('تظهر هنا المشاريع التي تشرف عليها حسب حالتها.', 'The projects you supervise appear here by their status.'));
-      }
+        </article>`).join('') + '</div>' : '';
+      const bar = qs('[data-toggle-requests]', reqs); if (bar) bar.addEventListener('click', () => { reqOpen = !reqOpen; draw(); });
+      qsa('[data-accept]', reqs).forEach((b) => b.addEventListener('click', () => accept(b)));
+      qsa('[data-request-details]', reqs).forEach((b) => b.addEventListener('click', () => openRequest(b.dataset.requestDetails)));
+      qsa('[data-reject]', reqs).forEach((b) => b.addEventListener('click', () => reject(b.dataset.reject)));
+      const list = db.projects.filter((p) => view === 'all' || p.status === VIEW_STATUS[view]);
+      grid.innerHTML = list.length ? list.map(projectListCard).join('') : empty(T('لا توجد مشاريع هنا', 'No projects here'), T('تظهر هنا المشاريع التي تشرف عليها حسب حالتها.', 'The projects you supervise appear here by their status.'));
     };
-    function recount() {
-      Object.assign(counts, { all: db.projects.length, progress: db.projects.filter((p) => p.status === 'IN_PROGRESS').length, completed: db.projects.filter((p) => p.status === 'COMPLETED').length, requests: db.requests.length });
-      tabs.forEach((t) => { const c = t.querySelector('[data-count]'); if (c) c.textContent = counts[t.dataset.view]; });
-    }
+    function recount() { /* the filters show no numbers */ }
     function accept(b) {
       const r = db.requests.find((x) => x.id === b.dataset.accept);
       if (!r) return;
@@ -541,6 +537,7 @@
     }
     tabs.forEach((t) => t.addEventListener('click', () => { view = t.dataset.view; draw(); }));
     draw();
+    if (askedRequests && db.requests.length) qs('#svRequests').scrollIntoView({ block: 'start' });
     if (params.get('request')) openRequest(params.get('request'));
   }
 
@@ -654,7 +651,7 @@
 
   // ----- Reviews -----
   function renderReviews() {
-    let filter = 'pending';
+    let filter = params.get('filter') || 'all';
     const sel = qs('#svReviewProject');
     sel.innerHTML = `<option value="">${T('كل المشاريع', 'All projects')}</option>` + db.projects.map((p) => `<option value="${esc(p.id)}">${esc(L(p.name))}</option>`).join('');
     const tabs = qsa('[data-review-filter]');
@@ -801,7 +798,7 @@
   }
 
   function renderMeetings() {
-    let tab = 'upcoming';
+    let tab = 'all';
     const tabs = qsa('[data-meet-tab]');
     const draw = () => {
       const groups = {
@@ -809,14 +806,17 @@
         previous: db.meetings.filter((m) => m.status !== 'CANCELLED' && !m.upcoming && project(m.project)).sort((a, b) => String(b.scheduledAt).localeCompare(String(a.scheduledAt))),
         cancelled: db.meetings.filter((m) => m.status === 'CANCELLED' && project(m.project))
       };
-      tabs.forEach((t) => { const on = t.dataset.meetTab === tab; t.classList.toggle('is-active', on); t.setAttribute('aria-selected', String(on)); t.querySelector('[data-count]').textContent = groups[t.dataset.meetTab].length; });
+      // all: upcoming first (soonest first), then the earlier ones (latest first), cancelled last
+      groups.all = [...groups.upcoming, ...groups.previous, ...groups.cancelled];
+      tabs.forEach((t) => { const on = t.dataset.meetTab === tab; t.classList.toggle('is-active', on); t.setAttribute('aria-selected', String(on)); });
       const list = groups[tab];
-      const head = qs('#svMeetingsHeading'); if (head) head.textContent = { upcoming: T('الاجتماعات المجدولة', 'Scheduled meetings'), previous: T('الاجتماعات السابقة', 'Previous meetings'), cancelled: T('الاجتماعات الملغاة', 'Cancelled meetings') }[tab];
+      const head = qs('#svMeetingsHeading'); if (head) head.textContent = { all: T('الاجتماعات', 'Meetings'), upcoming: T('الاجتماعات القادمة', 'Upcoming meetings'), previous: T('الاجتماعات السابقة', 'Previous meetings'), cancelled: T('الاجتماعات الملغاة', 'Cancelled meetings') }[tab];
+      const lead = qs('#svMeetingsLead'); if (lead) lead.textContent = { all: T('مواعيد اجتماعات المشاريع التي تشرف عليها، والانضمام إليها في وقتها.', 'The meetings of the projects you supervise, and joining them on time.'), upcoming: T('الاجتماعات المجدولة القادمة مع فرق مشاريعك.', 'Your scheduled meetings with your project teams.'), previous: T('الاجتماعات التي انتهت، وملاحظاتك عليها.', 'Meetings that have ended, with your notes.'), cancelled: T('الاجتماعات التي أُلغيت.', 'Meetings that were cancelled.') }[tab];
       qs('#svMeetingsTable').innerHTML = list.length ? meetingTable(list) : empty(tab === 'upcoming' ? T('لا توجد اجتماعات قادمة', 'No upcoming meetings') : T('لا توجد اجتماعات هنا', 'No meetings here'), T('تظهر هنا اجتماعاتك مع الفرق عند جدولتها أو عند دعوتك إليها.', 'Your meetings with the teams appear here when scheduled or when you are invited.'));
       bindMeetingActions(qs('#svMeetingsTable'), draw);
     };
     tabs.forEach((t) => t.addEventListener('click', () => { tab = t.dataset.meetTab; draw(); }));
-    qs('#svNewMeeting').addEventListener('click', () => openMeeting(null, null, () => { tab = 'upcoming'; draw(); }));
+    qs('#svNewMeeting').addEventListener('click', () => openMeeting(null, null, () => { draw(); }));
     draw();
     if (params.get('new')) openMeeting(null, params.get('new'), () => { tab = 'upcoming'; draw(); });
     if (params.get('ended')) {

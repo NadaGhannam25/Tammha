@@ -5,18 +5,18 @@
 <script>/* Interface language (Arabic RTL / English LTR), set before the page draws. */try{if(localStorage.getItem('tammha-settings-language')==='en'){document.documentElement.lang='en';document.documentElement.dir='ltr';}}catch(e){}</script>
 <meta content="width=device-width, initial-scale=1.0" name="viewport"/>
 <title data-en="Meetings">الاجتماعات</title><link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32.png"/><link rel="icon" type="image/png" sizes="192x192" href="assets/favicon-192.png"/><link rel="apple-touch-icon" href="assets/apple-touch-icon.png"/>
-<link href="style.css?v=qa38" rel="stylesheet"/>
-<link href="supervisor.css?v=qa38" rel="stylesheet"/>
-<link href="ltr.css?v=qa38" rel="stylesheet"/>
-<link href="loader.css?v=qa38" rel="stylesheet"/>
-<script src="i18n-en.js?v=qa38"></script>
-<script src="i18n.js?v=qa38"></script>
-<script src="loader.js?v=qa38"></script>
-<script src="config.js?v=qa38"></script>
-<script src="api.js?v=qa38"></script>
-<script src="session.js?v=qa38"></script>
-<script src="domain.js?v=qa38"></script>
-<link href="app.css?v=qa38" rel="stylesheet"/>
+<link href="style.css?v=qa39" rel="stylesheet"/>
+<link href="supervisor.css?v=qa39" rel="stylesheet"/>
+<link href="ltr.css?v=qa39" rel="stylesheet"/>
+<link href="loader.css?v=qa39" rel="stylesheet"/>
+<script src="i18n-en.js?v=qa39"></script>
+<script src="i18n.js?v=qa39"></script>
+<script src="loader.js?v=qa39"></script>
+<script src="config.js?v=qa39"></script>
+<script src="api.js?v=qa39"></script>
+<script src="session.js?v=qa39"></script>
+<script src="domain.js?v=qa39"></script>
+<link href="app.css?v=qa39" rel="stylesheet"/>
 </head>
 <body class="sv-page" data-sv-page="meetings" data-app-role="SUPERVISOR">
 <div class="app-shell">
@@ -43,12 +43,12 @@
 </section>
 <section aria-label="أدوات الاجتماعات" class="meetings-toolbar" data-en-aria-label="Meeting tools">
 <div aria-label="تصفية الاجتماعات" class="meeting-filters" data-en-aria-label="Filter meetings" role="tablist">
-<button aria-selected="true" class="meeting-filter is-active" data-meet-tab="upcoming" role="tab" type="button"><span data-en="Upcoming">الاجتماعات القادمة</span> <span class="meeting-filter__count" data-count></span></button><button aria-selected="false" class="meeting-filter" data-meet-tab="previous" role="tab" type="button"><span data-en="Previous">الاجتماعات السابقة</span> <span class="meeting-filter__count" data-count></span></button><button aria-selected="false" class="meeting-filter" data-meet-tab="cancelled" role="tab" type="button"><span data-en="Cancelled">الملغاة</span> <span class="meeting-filter__count" data-count></span></button>
+<button aria-selected="true" class="meeting-filter is-active" data-meet-tab="all" role="tab" type="button"><span data-en="All">الكل</span></button><button aria-selected="false" class="meeting-filter" data-meet-tab="upcoming" role="tab" type="button"><span data-en="Upcoming">الاجتماعات القادمة</span></button><button aria-selected="false" class="meeting-filter" data-meet-tab="previous" role="tab" type="button"><span data-en="Previous">الاجتماعات السابقة</span></button><button aria-selected="false" class="meeting-filter" data-meet-tab="cancelled" role="tab" type="button"><span data-en="Cancelled">الملغاة</span></button>
 </div>
 <button class="add-meeting-button" id="svNewMeeting" type="button"><span aria-hidden="true">+</span> <b data-en="Schedule a meeting">جدولة اجتماع جديد</b></button>
 </section>
 <section aria-labelledby="svMeetingsHeading" class="meetings-section">
-<div class="meetings-section__heading"><div><span aria-hidden="true" class="meetings-section__icon"><svg viewbox="0 0 24 24"><path d="M6 3v3M18 3v3M4 9h16M5 5h14a2 2 0 0 1 2 2v12H3V7a2 2 0 0 1 2-2Z"></path></svg></span><h2 data-en="Scheduled meetings" id="svMeetingsHeading">الاجتماعات المجدولة</h2></div></div>
+<div class="meetings-section__heading"><div><div class="section-head"><h2 id="svMeetingsHeading">الاجتماعات</h2><p id="svMeetingsLead">مواعيد اجتماعات المشاريع التي تشرف عليها، والانضمام إليها في وقتها.</p></div></div></div>
 <div aria-live="polite" id="svMeetingsTable"></div>
 </section>
 <footer class="footer projects-footer" data-en="All rights reserved © Tammha 2026">جميع الحقوق محفوظة لتممها ©2026</footer>
@@ -158,8 +158,8 @@
 </form>
 </div>
 </div>
-<script src="script.js?v=qa38"></script>
-<script src="pages/documents.js?v=qa38"></script>
-<script src="supervisor.js?v=qa38"></script>
+<script src="script.js?v=qa39"></script>
+<script src="pages/documents.js?v=qa39"></script>
+<script src="supervisor.js?v=qa39"></script>
 </body>
 </html>

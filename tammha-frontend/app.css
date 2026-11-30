@@ -1444,3 +1444,36 @@ html body .lang-toggle.lang-toggle--short{min-width:46px;height:36px;padding:0 1
 /* "Create again": a thin blue border */
 #hbTasksPanel .hb-btn--ghost{border-width:1px}
 .hbv-btn [data-change-file] svg,[data-change-file] svg{width:18px;height:18px}
+/* ===== QA 39 (supervisor) ===== */
+/* dashboard: smaller 3D pictures; the three lower section titles the size of "Projects" */
+.sv-page:has(#svOverdue) .sv-empty__img{width:64px;height:64px}
+.sv-page:has(#svOverdue) .section-heading h2{font-size:20px}
+/* supervisor filter bars (projects, reviews): the labels show, the open one in supervisor sky blue, no numbers */
+.sv-page .project-filter span{display:inline;margin:0;color:inherit;font-weight:inherit}
+.sv-page .project-filter span[data-count]{display:none}
+.sv-page .project-filter{color:#6f7a80;border:0!important}
+.sv-page .project-filter:hover{background:var(--sv-tint);color:var(--sv-on)}
+.sv-page .project-filter.is-active,.sv-page .project-filter.is-active:hover{background:var(--sv-blue);color:#fff;font-weight:700}
+.sv-page .meeting-filter.is-active,.sv-page .meeting-filter.is-active:hover{background:var(--sv-blue);color:#fff}
+/* supervision requests: a strip above the projects only while there are requests */
+.sv-page .sv-requests[hidden]{display:none!important}
+.sv-page .sv-requests{display:grid;gap:12px;margin:0 0 18px;padding:16px;border:1px solid var(--sv-tint-line);border-radius:14px;background:var(--sv-tint-soft)}
+.sv-page .sv-requests__title{margin:0;font-size:17px;font-weight:800;color:var(--sv-on)}
+/* meetings: a white box with the title and a lighter line, like the student page (no icon) */
+.sv-page .meetings-section{padding:18px!important;background:#fff;border:1px solid #edf1f3;border-radius:14px}
+.sv-page .meetings-section__heading .section-head h2{margin:0;font-size:20.5px;font-weight:800;color:var(--sv-on)}
+.sv-page .meetings-section__heading .section-head p{margin:4px 0 0;color:#8a9ba5;font-size:13.5px}
+/* AI assistant: a white conversation area and smaller 3D pictures */
+.sv-page .sv-ai__thread{background:#fff}
+.sv-page .sv-ai__thread .sv-empty__img,.sv-page .sv-ai .sv-empty__img{width:64px;height:64px}
+/* supervision requests: a sky blue bar on top; pressing it opens the requests */
+.sv-page .sv-requests{padding:0;border:0;background:none;gap:10px}
+.sv-page .sv-requests__bar{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;padding:13px 18px;border:0;border-radius:12px;background:var(--sv-blue);color:#fff;font:inherit;font-size:15px;font-weight:800;cursor:pointer}
+.sv-page .sv-requests__bar svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2.2;transition:transform .2s ease}
+.sv-page .sv-requests.is-open .sv-requests__bar svg{transform:rotate(180deg)}
+.sv-page .sv-requests__list{display:none;gap:12px}
+.sv-page .sv-requests.is-open .sv-requests__list{display:grid}
+/* latest feedback: the project on the right and its date on the left */
+.sv-page .sv-feed__meta--split{display:flex;width:100%;justify-content:space-between;flex-wrap:nowrap}
+/* AI assistant: the question box sits a little higher, with room under it */
+.sv-page .sv-ai__form{padding-bottom:22px}
