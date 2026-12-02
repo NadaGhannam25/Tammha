@@ -1212,6 +1212,37 @@ describe('P16 end-to-end flow (AppModule integration)', () => {
       ).toEqual([t1.id, null, t3.id]);
       ids.taskT1 = t1.id;
       ids.taskT3 = t3.id;
+      expect(t3.dueDate).toBeNull(); // no stage, no date given
+    });
+
+    it('a suggestion added without a date gets the end date of its stage (QA 40)', async () => {
+      ai.nextJson(suggestions);
+      const req = await http()
+        .post(`${API}/ai-support/requests`)
+        .set(as('leila'))
+        .send({ projectId: p.projectId, kind: 'TASK_BREAKDOWN' })
+        .expect(201);
+      const res = await http()
+        .post(`${API}/projects/${p.projectId}/ai-task-suggestions/apply`)
+        .set(as('leila'))
+        .send({
+          aiRequestId: req.body.id,
+          items: [{ suggestionId: 't1', title: 'Indoor map data model v2' }],
+        })
+        .expect(200);
+      const stage = db.milestone.rows.find(
+        (m: any) => m.projectId === p.projectId && m.title === 'Implementation',
+      );
+      expect(res.body.created[0].milestone).toMatchObject({
+        title: 'Implementation',
+      });
+      expect(new Date(res.body.created[0].dueDate).getTime()).toBe(
+        new Date(stage!.dueDate).getTime(),
+      );
+      await http()
+        .delete(`${API}/tasks/${res.body.created[0].id}`)
+        .set(as('leila'))
+        .expect(200);
     });
 
     it('applied tasks behave like manual ones: assigned, updated by the students of the team', async () => {

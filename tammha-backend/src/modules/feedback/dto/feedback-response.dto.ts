@@ -13,6 +13,11 @@ export class FeedbackTaskRefDto {
   @ApiProperty() title!: string;
 }
 
+export class FeedbackMilestoneRefDto {
+  @ApiProperty() id!: string;
+  @ApiProperty() title!: string;
+}
+
 export class FeedbackViewDto {
   @ApiProperty() id!: string;
   @ApiProperty({ nullable: true, type: String }) projectId!: string | null;
@@ -28,6 +33,13 @@ export class FeedbackViewDto {
   @ApiProperty({ nullable: true, type: String }) taskId!: string | null;
   @ApiProperty({ nullable: true, type: FeedbackTaskRefDto })
   task!: FeedbackTaskRefDto | null;
+  @ApiProperty({ nullable: true, type: String }) milestoneId!: string | null;
+  @ApiProperty({
+    nullable: true,
+    type: FeedbackMilestoneRefDto,
+    description: 'The project stage the feedback is about',
+  })
+  milestone!: FeedbackMilestoneRefDto | null;
   @ApiProperty() supervisorId!: string;
   @ApiProperty({ type: PublicUserDto }) supervisor!: PublicUserDto;
   @ApiProperty({ nullable: true, type: String }) comment!: string | null;

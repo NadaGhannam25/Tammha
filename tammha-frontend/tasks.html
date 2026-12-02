@@ -7,17 +7,17 @@
 <meta content="width=device-width, initial-scale=1.0" name="viewport"/>
 <meta content="مهام المشروع في منصة تممها" name="description"/>
 <title data-en="Tasks">المهام</title><link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32.png"/><link rel="icon" type="image/png" sizes="192x192" href="assets/favicon-192.png"/><link rel="apple-touch-icon" href="assets/apple-touch-icon.png"/>
-<link href="style.css?v=qa39" rel="stylesheet"/>
-<link href="ltr.css?v=qa39" rel="stylesheet"/>
-<link href="loader.css?v=qa39" rel="stylesheet"/>
-<script src="i18n-en.js?v=qa39"></script>
-<script src="i18n.js?v=qa39"></script>
-<script src="loader.js?v=qa39"></script>
-<script src="config.js?v=qa39"></script>
-<script src="api.js?v=qa39"></script>
-<script src="session.js?v=qa39"></script>
-<script src="domain.js?v=qa39"></script>
-<link href="app.css?v=qa39" rel="stylesheet"/>
+<link href="style.css?v=qa40" rel="stylesheet"/>
+<link href="ltr.css?v=qa40" rel="stylesheet"/>
+<link href="loader.css?v=qa40" rel="stylesheet"/>
+<script src="i18n-en.js?v=qa40"></script>
+<script src="i18n.js?v=qa40"></script>
+<script src="loader.js?v=qa40"></script>
+<script src="config.js?v=qa40"></script>
+<script src="api.js?v=qa40"></script>
+<script src="session.js?v=qa40"></script>
+<script src="domain.js?v=qa40"></script>
+<link href="app.css?v=qa40" rel="stylesheet"/>
 </head>
 <body class="tasks-page" data-app-role="STUDENT">
 <div class="app-shell">
@@ -118,7 +118,7 @@
 <button aria-selected="false" class="tasks-filter" data-task-filter="COMPLETED" role="tab" type="button">مكتملة</button>
 <button aria-selected="false" class="tasks-filter" data-task-filter="overdue" role="tab" type="button">متأخرة</button>
 </div>
-<div class="tasks-toolbar__end"><button class="tasks-add" id="openTaskModal" type="button">+ إضافة مهمة</button></div>
+<div class="tasks-toolbar__end"><label class="tasks-stage-filter"><span>المرحلة</span><select id="tasksStageFilter" aria-label="تصفية حسب المرحلة"><option value="">كل المراحل</option></select></label><button class="tasks-add" id="openTaskModal" type="button">+ إضافة مهمة</button></div>
 </div>
 
 <section class="tasks-card" aria-labelledby="tasksSectionTitle">
@@ -127,7 +127,7 @@
 <p>مهام المشروع وتوزيعها على أعضاء الفريق، ومتابعة حالة كل مهمة وموعد تسليمها.</p>
 </div>
 <div class="tasks-table" role="table" aria-label="قائمة المهام">
-<div class="tasks-row tasks-row--head" role="row"><span role="columnheader">المهمة</span><span role="columnheader">المسؤول</span><span role="columnheader">الحالة</span><span role="columnheader">تاريخ التسليم</span><span role="columnheader"><span class="visually-hidden">عرض</span></span></div>
+<div class="tasks-row tasks-row--head" role="row"><span role="columnheader">المهمة</span><span role="columnheader">المرحلة</span><span role="columnheader">المسؤول</span><span role="columnheader">الحالة</span><span role="columnheader">تاريخ التسليم</span><span role="columnheader"><span class="visually-hidden">عرض</span></span></div>
 <div id="tasksBody"></div>
 <div class="tasks-empty" hidden id="tasksEmpty"></div>
 </div>
@@ -147,20 +147,35 @@
 <div><dt>المسؤول</dt><dd id="taskDrawerAssignee"></dd></div>
 <div><dt>تاريخ التسليم</dt><dd id="taskDrawerDue"></dd></div>
 <div><dt>المرحلة</dt><dd id="taskDrawerStage"></dd></div>
+<div><dt>الأولوية</dt><dd id="taskDrawerPriority"></dd></div>
+<div><dt>الموعد</dt><dd id="taskDrawerDeadline"></dd></div>
 </dl>
 <section class="task-drawer__block"><h3>الوصف</h3><p id="taskDrawerDescription"></p></section>
-<section class="task-drawer__block" id="taskDrawerFilesBlock"><h3>المرفقات</h3><ul class="task-drawer__files" id="taskDrawerFiles"></ul>
-<form class="task-status-form task-attach-form" hidden id="taskAttachForm"><label class="visually-hidden" data-en="A project file" for="taskAttachSelect">ملف من ملفات المشروع</label><select id="taskAttachSelect"></select><button class="task-status-form__save" data-en="Attach" type="submit">إرفاق</button></form>
-<p class="task-drawer__hint" hidden id="taskAttachHint"></p></section>
-<section class="task-drawer__block"><h3>تغيير الحالة</h3>
-<button class="task-complete" data-en="Mark the task as completed" hidden id="taskComplete" type="button">تحديد المهمة كمكتملة</button>
-<form class="task-status-form" id="taskStatusForm"><label class="visually-hidden" for="taskStatusSelect">الحالة الجديدة</label><select id="taskStatusSelect"></select><button class="task-status-form__save" type="submit">حفظ</button></form>
-<p class="task-drawer__hint" id="taskStatusHint"></p>
+<section class="task-drawer__block" hidden id="taskEditBlock"><h3>تعديل المهمة</h3>
+<div class="task-edit-grid">
+<label id="taskStatusWrap"><span>الحالة</span><select id="taskStatusSelect"></select></label>
+<label data-leader-field><span>تاريخ التسليم</span><input id="taskEditDue" type="date"/><small class="field-error" hidden id="taskEditDueError">حدد تاريخ التسليم</small></label>
+<label data-leader-field><span>المسؤول</span><select id="taskEditAssignee"></select></label>
+<label data-leader-field><span>المرحلة</span><select id="taskEditStage"></select></label>
+</div>
 </section>
-<section class="task-drawer__block" hidden id="taskLeaderTools"><h3>إدارة المهمة (قائد الفريق)</h3><form class="task-status-form task-leader-form" id="taskLeaderForm"><label><span class="visually-hidden">المسؤول</span><select id="taskEditAssignee" aria-label="المسؤول"></select></label><label><span class="visually-hidden">المرحلة</span><select id="taskEditStage" aria-label="المرحلة"></select></label><label><span class="visually-hidden">تاريخ التسليم</span><input id="taskEditDue" type="date" aria-label="تاريخ التسليم"/></label><button class="task-status-form__save" type="submit">حفظ</button><button class="app-btn app-btn--ghost" id="taskDelete" type="button">حذف المهمة</button></form></section> <section class="task-drawer__block task-feedback" id="taskFeedbackBlock"><h3>ملاحظات المشرف</h3><ul class="task-feedback__list" id="taskFeedbackList"></ul></section>
-<section class="task-drawer__block"><h3>التعليقات <span class="task-drawer__count" id="taskCommentCount"></span></h3><ul class="task-drawer__comments" id="taskDrawerComments"></ul>
+<section class="task-drawer__block" id="taskDrawerFilesBlock"><h3>المرفقات</h3><ul class="task-drawer__files" id="taskDrawerFiles"></ul>
+<div class="task-attach" hidden id="taskAttachBox">
+<button class="task-attach__add" id="taskAttachToggle" type="button">+ إضافة مرفق</button>
+<div class="task-attach__picker" hidden id="taskAttachPicker">
+<select aria-label="ملف من ملفات المشروع" id="taskAttachSelect"></select>
+<label class="task-attach__upload"><input hidden id="taskAttachFile" multiple type="file"/><span>رفع ملف من جهازك</span></label>
+</div>
+</div>
+</section>
+<section class="task-drawer__block task-feedback" id="taskFeedbackBlock"><h3>ملاحظات المشرف</h3><ul class="task-feedback__list task-cards" id="taskFeedbackList"></ul></section>
+<section class="task-drawer__block"><h3>التعليقات <span class="task-drawer__count" id="taskCommentCount"></span></h3><ul class="task-drawer__comments task-cards" id="taskDrawerComments"></ul>
 <form class="task-comment-form" id="taskCommentForm" novalidate><label class="visually-hidden" for="taskCommentText">تعليق جديد</label><textarea id="taskCommentText" maxlength="2000" placeholder="اكتب تعليقًا لأعضاء الفريق…" rows="2"></textarea><small class="field-error" hidden id="taskCommentError">اكتب التعليق أولًا</small><button class="task-comment-form__send" type="submit">إضافة تعليق</button></form>
 </section>
+<div class="task-drawer__footer" hidden id="taskFooter">
+<div class="task-drawer__save-row" id="taskSaveRow"><button class="task-save" id="taskSave" type="button">حفظ التغييرات</button><button class="task-delete" hidden id="taskDelete" type="button">حذف المهمة</button></div>
+<button class="task-done" hidden id="taskComplete" type="button">تم تنفيذ المهمة</button>
+</div>
 </div>
 </aside>
 </div>
@@ -175,7 +190,7 @@
 <label class="meeting-create-wide"><span>اسم المهمة</span><input id="taskName" placeholder="مثال: مراجعة واجهة الإعدادات" required/><small class="field-error" hidden id="taskNameError">اسم المهمة مطلوب (3 أحرف على الأقل)</small></label>
 <label><span>المسؤول</span><select id="taskAssignee"></select><small class="field-error" hidden id="taskAssigneeError">اختر المسؤول عن المهمة</small></label> <label><span>المرحلة</span><select id="taskStage"></select><small class="field-error" hidden id="taskStageError">اختر مرحلة المهمة</small></label>
 <label class="meeting-create-full"><span>الوصف</span><textarea id="taskDescription" placeholder="ما المطلوب في هذه المهمة؟" rows="3"></textarea><small class="field-error" hidden id="taskDescriptionError">اكتب وصف المهمة</small></label>
-<label><span>الحالة</span><select id="taskStatus"><option value="TODO">لم تبدأ</option><option value="IN_PROGRESS">قيد التنفيذ</option></select></label> <label><span>الأولوية</span><select id="taskPriority"><option value="MEDIUM">متوسطة</option><option value="LOW">منخفضة</option><option value="HIGH">عالية</option><option value="CRITICAL">حرجة</option></select></label>
+<label><span>الحالة</span><select id="taskStatus"><option value="TODO">لم تبدأ</option><option value="IN_PROGRESS">قيد التنفيذ</option></select></label> <label><span>الأولوية</span><select id="taskPriority"><option value="MEDIUM">متوسطة</option><option value="LOW">منخفضة</option><option value="HIGH">عالية</option></select></label>
 <label><span>تاريخ التسليم</span><input id="taskDue" type="date"/><small class="field-error" hidden id="taskDueError">حدد تاريخ التسليم</small></label>
 </div>
 <div class="meeting-modal__actions"><button class="meeting-modal__cancel" id="cancelTaskModal" type="button">إلغاء</button><button class="meeting-modal__submit" type="submit">إضافة المهمة</button></div>
@@ -185,7 +200,7 @@
 <footer class="footer projects-footer">جميع الحقوق محفوظة لتممها ©2026</footer>
 </main>
 </div>
-<script src="tasks.js?v=qa39"></script>
-<script src="script.js?v=qa39"></script>
+<script src="tasks.js?v=qa40"></script>
+<script src="script.js?v=qa40"></script>
 </body>
 </html>

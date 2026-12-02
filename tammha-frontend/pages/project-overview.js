@@ -185,13 +185,30 @@
     }
     if (e.target.id === 'ovSupForm') {
       e.preventDefault();
-      const v = $('ovSupEmail').value.trim(); if (!v) return;
-      UI.busy(e.target.querySelector('button'), async () => {
-        await Api.post(`/projects/${w.id}/supervision-requests`, { supervisorEmail: v });
-        UI.toast(T('أُرسل طلب الإشراف.', 'Supervision request sent.'), 'success'); await reload();
-      });
+      // a wrong address shows under the field (red border, red text), not as a pop-up
+      const input = $('ovSupEmail'); const form = e.target; const v = input.value.trim();
+      const showErr = (msg) => {
+        let er = $('ovSupError');
+        if (!er) { er = document.createElement('small'); er.id = 'ovSupError'; er.className = 'field-error ov-sup-error'; form.after(er); }
+        er.textContent = msg || ''; er.hidden = !msg;
+        input.classList.toggle('is-invalid', !!msg); input.setAttribute('aria-invalid', String(!!msg));
+      };
+      const BAD = T('البريد الإلكتروني غير صحيح.', 'The email address is not valid.');
+      if (!v || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)) { showErr(BAD); input.focus(); return; }
+      showErr('');
+      const btn = form.querySelector('button'); btn.disabled = true;
+      Api.post(`/projects/${w.id}/supervision-requests`, { supervisorEmail: v })
+        .then(async () => { UI.toast(T('أُرسل طلب الإشراف.', 'Supervision request sent.'), 'success'); await reload(); })
+        .catch((err) => {
+          showErr(['USER_NOT_FOUND', 'USER_NOT_SUPERVISOR', 'SUPERVISOR_NOT_FOUND'].includes(err.code)
+            ? T('لا يوجد حساب مشرف بهذا البريد الإلكتروني.', 'There is no supervisor account with this email.')
+            : err.code === 'VALIDATION_ERROR' || err.status === 400 && !err.code ? BAD : Api.message(err));
+          input.focus();
+        })
+        .finally(() => { btn.disabled = false; });
     }
   });
+  document.addEventListener('input', (e) => { if (e.target.id === 'ovSupEmail' && $('ovSupError')) { $('ovSupError').hidden = true; e.target.classList.remove('is-invalid'); } });
   document.addEventListener('click', (e) => {
     const t = e.target.closest('button'); if (!t) return;
     const d = t.dataset;

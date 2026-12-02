@@ -111,9 +111,11 @@ export class AiTaskSuggestionsService {
     }
     const milestones = await this.prisma.milestone.findMany({
       where: { projectId: project.id },
-      select: { id: true, title: true },
+      select: { id: true, title: true, dueDate: true },
     });
     const milestoneIds = new Set(milestones.map((m) => m.id));
+    // a task added without a date gets its stage's end date (QA 40: every task has a due date)
+    const stageDue = new Map(milestones.map((m) => [m.id, m.dueDate]));
     const milestoneByTitle = new Map(
       milestones.map((m) => [normalizeTitle(m.title), m.id]),
     );
@@ -138,6 +140,11 @@ export class AiTaskSuggestionsService {
           ),
         );
       }
+      const milestoneId =
+        item.milestoneId ??
+        (s.milestone
+          ? (milestoneByTitle.get(normalizeTitle(s.milestone)) ?? null)
+          : null);
       const title = (item.title ?? s.title).trim().slice(0, 200);
       if (title.length < 2) {
         throw new BadRequestException(
@@ -157,12 +164,10 @@ export class AiTaskSuggestionsService {
           item.estimatedDays !== undefined
             ? item.estimatedDays
             : (s.estimatedDays ?? null),
-        dueDate: item.dueDate ? new Date(item.dueDate) : null,
-        milestoneId:
-          item.milestoneId ??
-          (s.milestone
-            ? (milestoneByTitle.get(normalizeTitle(s.milestone)) ?? null)
-            : null),
+        dueDate: item.dueDate
+          ? new Date(item.dueDate)
+          : (stageDue.get(milestoneId ?? '') ?? null),
+        milestoneId,
         assignedToId: item.assignedStudentId ?? null,
       };
     });

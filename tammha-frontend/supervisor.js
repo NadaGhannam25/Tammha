@@ -75,11 +75,12 @@
       tasks: items(tasks).map((t) => ({ id: t.id, title: t.title, description: t.description || '', who: remember(t.assignedStudent) || t.assignedStudentId, priority: t.priority, status: t.status, due: dayOf(t.dueDate), stageName: t.milestone ? t.milestone.title : '', stageId: t.milestoneId || (t.milestone ? t.milestone.id : '') }))
     };
     const files = items(docs).map((d) => ({ id: d.id, project: pid, name: d.title || d.fileName, fileName: d.fileName, status: d.reviewStatus || 'SUBMITTED', by: remember(d.uploadedBy) || d.uploadedById, date: dayOf(d.createdAt), version: d.currentVersion || 1, size: UI.fmtSize(d.fileSize), taskId: d.taskId || null }));
-    const feedback = items(fb).map((f) => ({ id: f.id, project: f.projectId || pid, scope: f.documentId ? 'DOCUMENT' : f.taskId ? 'TASK' : 'PROJECT', file: f.documentId, fileName: f.document ? f.document.title || f.document.fileName : '', task: f.taskId, taskName: f.task ? f.task.title : '', status: f.status, by: remember(f.supervisor) || f.supervisorId, date: dayOf(f.createdAt), at: f.createdAt, text: f.comment || '' }));
+    const feedback = items(fb).map((f) => ({ id: f.id, project: f.projectId || pid, scope: f.documentId ? 'DOCUMENT' : f.taskId ? 'TASK' : f.milestoneId ? 'STAGE' : 'PROJECT', file: f.documentId, fileName: f.document ? f.document.title || f.document.fileName : '', task: f.taskId, taskName: f.task ? f.task.title : '', stage: f.milestoneId || null, stageName: f.milestone ? f.milestone.title : '', status: f.status, by: remember(f.supervisor) || f.supervisorId, date: dayOf(f.createdAt), at: f.createdAt, text: f.comment || '' }));
     const now = Date.now();
     const meetings = items(meets).map((m) => ({ id: m.id, project: m.projectId || pid, title: m.title, agenda: m.description || '', date: dayOf(m.scheduledAt), time: timeOf(m.scheduledAt), duration: m.durationMinutes, status: m.status,
       upcoming: m.status === 'SCHEDULED' && new Date(m.endsAt || m.scheduledAt).getTime() > now, canJoin: !!(m.join && m.join.isOpen && m.isParticipant), canManage: !!m.canManage,
-      people: (m.participants || []).map((x) => remember(x.user) || x.userId).filter(Boolean), hasNotes: !!m.hasNotes, scheduledAt: m.scheduledAt }));
+      people: (m.participants || []).map((x) => remember(x.user) || x.userId).filter(Boolean),
+      attendees: (m.participants || []).map((x) => ({ id: remember(x.user) || x.userId, came: x.attendance === 'ATTENDED' || !!x.joinedAt })).filter((x) => x.id), hasNotes: !!m.hasNotes, scheduledAt: m.scheduledAt }));
     return { p, files, feedback, meetings };
   }
 
@@ -241,12 +242,26 @@
         <div><dt>${T('تاريخ التسليم', 'Due date')}</dt><dd class="${isOverdue(t) ? 'sv-late' : ''}">${fmtDate(t.due)}</dd></div>
         <div><dt>${T('المرحلة', 'Stage')}</dt><dd>${esc(t.stageName || '—')}</dd></div>
       </dl>
-      ${t.description ? `<section class="task-drawer__block"><h3>${T('الوصف', 'Description')}</h3><p>${esc(t.description)}</p></section>` : ''}
-      <p class="sv-readonly">${ICONS.lock}<span>${T('المهام يديرها قائد الفريق. يمكنك متابعتها وإضافة ملاحظة عليها.', 'Tasks are managed by the Team Leader. You can follow them and add a note.')}</span></p>
+      <section class="task-drawer__block"><h3>${T('الوصف', 'Description')}</h3>${t.description ? `<p>${esc(t.description)}</p>` : `<p class="sv-system">${T('لم يكتب الفريق وصفًا لهذه المهمة.', 'The team has not written a description for this task.')}</p>`}</section>
+      <section class="task-drawer__block"><h3>${T('المرفقات', 'Attachments')}</h3><ul class="task-drawer__files" id="svTaskFiles"><li class="sv-system">${T('جارٍ التحميل…', 'Loading…')}</li></ul></section>
+      <section class="task-drawer__block"><h3>${T('تعليقات الفريق', 'Team comments')}</h3><ul class="task-cards" id="svTaskComments"><li class="sv-system">${T('جارٍ التحميل…', 'Loading…')}</li></ul></section>
       <section class="task-drawer__block"><h3>${T('ملاحظاتك على المهمة', 'Your notes on this task')}</h3>
-        ${related.length ? `<ul class="task-drawer__comments">${related.map((f) => `<li><b>${esc(person(f.by))} · ${esc(fmtDate(f.date))}</b><p>${esc(f.text)}</p></li>`).join('')}</ul>` : `<p class="sv-muted">${T('لا توجد ملاحظات بعد.', 'No notes yet.')}</p>`}
+        ${related.length ? `<ul class="task-cards">${related.map((f) => `<li class="task-card"><div class="task-comment__meta"><b>${esc(person(f.by))}</b><time>${esc(fmtDate(f.date))}</time></div><p>${esc(f.text)}</p></li>`).join('')}</ul>` : `<p class="sv-system">${T('لا توجد ملاحظات بعد.', 'No notes yet.')}</p>`}
         <form class="sv-inline-form" data-task-note="${i}"><label class="visually-hidden" for="svTaskNote">${T('ملاحظة', 'Note')}</label><textarea id="svTaskNote" placeholder="${T('اكتب ملاحظة للفريق عن هذه المهمة…', 'Write a note to the team about this task…')}" rows="3"></textarea><small class="field-error" hidden>${T('اكتب الملاحظة أولًا', 'Write the note first')}</small><button class="sv-btn" type="submit">${T('إرسال الملاحظة', 'Send note')}</button></form>
       </section>`);
+    // the team's comments and the files linked to the task, read-only for the supervisor
+    const tid = encodeURIComponent(t.id);
+    get(`/tasks/${tid}/comments?limit=100`).then((r) => {
+      const box = qs('#svTaskComments'); if (!box) return; const list = items(r);
+      box.innerHTML = list.length ? list.map((c) => `<li class="task-card"><div class="task-comment__meta"><b>${esc(UI.personName(c.author))}</b><time>${esc(fmtDate(dayOf(c.createdAt)))}</time></div><p>${esc(c.content)}</p></li>`).join('')
+        : `<li class="sv-system">${T('لا توجد تعليقات من الفريق.', 'No comments from the team.')}</li>`;
+    }).catch((e) => { const box = qs('#svTaskComments'); if (box) box.innerHTML = `<li class="sv-system">${esc(Api.message(e))}</li>`; });
+    get(`/tasks/${tid}/attachments`).then((r) => {
+      const box = qs('#svTaskFiles'); if (!box) return; const list = Array.isArray(r) ? r : items(r);
+      box.innerHTML = list.length ? list.map((a) => `<li class="task-file">${fileIcon({ fileName: a.fileName })}<span class="task-file__name"><strong dir="auto">${esc(a.title)}</strong><small dir="auto">${esc(a.fileName)}</small></span><button class="team-link" type="button" data-sv-open-doc="${esc(a.documentId)}">${T('فتح', 'Open')}</button></li>`).join('')
+        : `<li class="sv-system">${T('لا توجد مرفقات لهذه المهمة.', 'This task has no attachments.')}</li>`;
+      qsa('[data-sv-open-doc]', box).forEach((b) => b.addEventListener('click', () => window.TammhaDocs.openDocument(b.dataset.svOpenDoc, false).catch((e) => toast(Api.message(e), 'error'))));
+    }).catch((e) => { const box = qs('#svTaskFiles'); if (box) box.innerHTML = `<li class="sv-system">${esc(Api.message(e))}</li>`; });
     qs('[data-task-note]').addEventListener('submit', (e) => {
       e.preventDefault();
       const ta = qs('#svTaskNote'), err = e.target.querySelector('.field-error');
@@ -262,9 +277,9 @@
   }
 
   // One target per note: a task, a document or the project (the backend refuses two targets).
-  function addFeedback({ project: pid, file, task, text, status }) {
+  function addFeedback({ project: pid, file, task, stage, text, status }) {
     const body = { comment: text || undefined };
-    if (task) body.taskId = task; else if (file) body.documentId = file; else body.projectId = pid;
+    if (task) body.taskId = task; else if (stage) body.milestoneId = stage; else if (file) body.documentId = file; else body.projectId = pid;
     if (status) body.status = status;
     return Api.post('/feedback', body);
   }
@@ -329,21 +344,27 @@
   // ---------- Feedback modal ----------
   const fbModal = qs('#svFeedbackModal');
   function openFeedback(pid, onDone) {
-    const sel = qs('#fbProject');
+    // one target per note: the whole project, one stage, one task or one file
+    const sel = qs('#fbProject'); const scopeSel = qs('#fbScope'); const wrap = qs('#fbTargetWrap'); const target = qs('#fbTarget');
     sel.innerHTML = db.projects.map((p) => `<option value="${esc(p.id)}"${p.id === pid ? ' selected' : ''}>${esc(L(p.name))}</option>`).join('');
-    const fillFiles = () => {
-      const files = db.files.filter((f) => f.project === sel.value);
-      qs('#fbFile').innerHTML = `<option value="">${T('بدون ملف', 'No file')}</option>` + files.map((f) => `<option value="${esc(f.id)}">${esc(L(f.name))}</option>`).join('');
+    const KIND = {
+      STAGE: [T('المرحلة', 'Stage'), () => (project(sel.value)?.stages || []).map((x) => [x.id, x.name]), T('لا توجد مراحل في هذا المشروع بعد.', 'This project has no stages yet.')],
+      TASK: [T('المهمة', 'Task'), () => (project(sel.value)?.tasks || []).map((t) => [t.id, L(t.title)]), T('لا توجد مهام في هذا المشروع بعد.', 'This project has no tasks yet.')],
+      FILE: [T('الملف', 'File'), () => db.files.filter((f) => f.project === sel.value).map((f) => [f.id, L(f.name)]), T('لا توجد ملفات في هذا المشروع بعد.', 'This project has no files yet.')]
     };
-    const scopeSel = qs('#fbScope'), taskWrap = qs('#fbTaskWrap'), taskSel = qs('#fbTask'), fileSel = qs('#fbFile');
-    const fillTasks = () => { const p = project(sel.value); taskSel.innerHTML = (p ? p.tasks : []).map((t) => `<option value="${esc(t.id)}">${esc(L(t.title))}</option>`).join(''); };
-    const syncScope = () => { const isTask = scopeSel.value === 'TASK'; if (taskWrap) taskWrap.hidden = !isTask; fileSel.disabled = isTask; if (isTask) fileSel.value = ''; };
+    const sync = () => {
+      const k = KIND[scopeSel.value]; wrap.hidden = !k; qs('#fbTargetError').hidden = true; target.classList.remove('is-invalid');
+      if (!k) return;
+      qs('#fbTargetLabel').textContent = k[0];
+      const list = k[1]();
+      target.innerHTML = `<option value="">${esc(T('اختر', 'Choose'))} ${esc(k[0])}</option>` + list.map(([id, name]) => `<option value="${esc(id)}">${esc(name)}</option>`).join('');
+    };
     scopeSel.value = 'PROJECT';
-    scopeSel.onchange = syncScope;
-    sel.onchange = () => { fillFiles(); fillTasks(); }; fillFiles(); fillTasks(); syncScope();
+    scopeSel.onchange = sync; sel.onchange = sync; target.onchange = () => { if (target.value) { qs('#fbTargetError').hidden = true; target.classList.remove('is-invalid'); } };
+    sync();
     qs('#fbText').value = ''; qs('#fbText').classList.remove('is-invalid'); qs('#fbTextError').hidden = true;
     fbModal.hidden = false; qs('#fbText').focus();
-    fbModal.onDone = onDone;
+    fbModal.onDone = onDone; fbModal.kinds = KIND;
   }
   if (fbModal) {
     const close = () => { fbModal.hidden = true; };
@@ -351,15 +372,18 @@
     fbModal.addEventListener('click', (e) => { if (e.target === fbModal) close(); });
     qs('#fbForm').addEventListener('submit', (e) => {
       e.preventDefault();
+      const scope = qs('#fbScope').value; const k = (fbModal.kinds || {})[scope]; const target = qs('#fbTarget');
       const ta = qs('#fbText'); const text = ta.value.trim();
+      let first = null;
+      if (k && !target.value) {
+        const err = qs('#fbTargetError'); err.textContent = target.options.length > 1 ? `${T('اختر', 'Choose')} ${k[0]}` : k[2]; err.hidden = false;
+        target.classList.add('is-invalid'); first = target;
+      }
       ta.classList.toggle('is-invalid', !text); qs('#fbTextError').hidden = !!text;
-      if (!text) { ta.focus(); return; }
-      // One target per note (backend: project, document OR task).
-      const isTask = qs('#fbScope').value === 'TASK';
-      const file = !isTask && qs('#fbFile').value ? qs('#fbFile').value : undefined;
-      const task = isTask && qs('#fbTask').value ? qs('#fbTask').value : undefined;
-      if (isTask && !task) { toast(T('لا توجد مهام في هذا المشروع بعد.', 'This project has no tasks yet.'), 'error'); return; }
-      act(e.submitter || qs('#fbForm [type="submit"]'), () => addFeedback({ project: qs('#fbProject').value, file, task, text }), () => {
+      if (!text && !first) first = ta;
+      if (first) { first.focus(); return; }
+      const id = k ? target.value : undefined;
+      act(e.submitter || qs('#fbForm [type="submit"]'), () => addFeedback({ project: qs('#fbProject').value, file: scope === 'FILE' ? id : undefined, task: scope === 'TASK' ? id : undefined, stage: scope === 'STAGE' ? id : undefined, text }), () => {
         close(); toast(T('أُرسلت الملاحظة إلى الفريق.', 'Your feedback was sent to the team.'));
         fbModal.onDone && fbModal.onDone();
       });
@@ -490,10 +514,12 @@
       const grid = qs('#svProjectsGrid'), reqs = qs('#svRequests');
       reqs.hidden = !db.requests.length;
       reqs.classList.toggle('is-open', reqOpen);
-      reqs.innerHTML = db.requests.length ? `<button aria-expanded="${reqOpen}" class="sv-requests__bar" data-toggle-requests type="button"><span>${esc(T(`طلبات إشراف جديدة (${db.requests.length})`, `New supervision requests (${db.requests.length})`))}</span><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></button><div class="sv-requests__list">` + db.requests.map((r) => `<article class="sv-request">
-          <div class="project-identity"><span class="project-identity__logo"><img alt="" src="assets/tammha-mark.png"/></span><div class="project-identity__text"><h2>${esc(r.name)}</h2><p>${T('مقدّم الطلب', 'Requested by')}: ${esc(person(r.leader))}</p></div><span class="sv-request__date">${T('أُرسل', 'Sent')} ${fmtDate(r.date)}</span></div>
-          ${r.desc ? `<p class="sv-request__desc">${esc(r.desc)}</p>` : ''}
-          <div class="sv-request__actions"><button class="sv-btn sv-btn--ghost" data-request-details="${esc(r.id)}" type="button">${T('التفاصيل', 'Details')}</button><button class="sv-btn sv-btn--ghost" data-reject="${esc(r.id)}" type="button">${T('رفض', 'Reject')}</button><button class="sv-btn" data-accept="${esc(r.id)}" type="button">${T('قبول الإشراف', 'Accept supervision')}</button></div>
+      reqs.innerHTML = db.requests.length ? `<button aria-expanded="${reqOpen}" class="sv-requests__bar" data-toggle-requests type="button"><span>${esc(T(`طلبات إشراف جديدة (${db.requests.length})`, `New supervision requests (${db.requests.length})`))}</span><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></button><div class="sv-requests__list">` + db.requests.map((r) => `<article class="sv-request sv-request--row">
+          <span class="sv-request__logo" aria-hidden="true">${esc((r.name || '؟').trim().charAt(0))}</span>
+          <div class="sv-request__main"><h2>${esc(r.name)}</h2>${r.about || r.desc ? `<p dir="auto">${esc(r.about || r.desc)}</p>` : ''}</div>
+          <div class="sv-request__by"><small>${T('مقدّم الطلب', 'Requested by')}</small><b>${esc(person(r.leader))}</b></div>
+          <span class="sv-request__date">${fmtDate(r.date)}</span>
+          <div class="sv-request__actions"><button class="sv-btn sv-btn--ghost" data-request-details="${esc(r.id)}" type="button">${T('التفاصيل', 'Details')}</button><button class="sv-btn sv-btn--ghost sv-btn--reject" data-reject="${esc(r.id)}" type="button">${T('رفض', 'Reject')}</button><button class="sv-btn" data-accept="${esc(r.id)}" type="button">${T('قبول الإشراف', 'Accept supervision')}</button></div>
         </article>`).join('') + '</div>' : '';
       const bar = qs('[data-toggle-requests]', reqs); if (bar) bar.addEventListener('click', () => { reqOpen = !reqOpen; draw(); });
       qsa('[data-accept]', reqs).forEach((b) => b.addEventListener('click', () => accept(b)));
@@ -636,10 +662,11 @@
   }
 
   const feedItem = (f) => {
-    const scope = f.scope === 'DOCUMENT' ? `${L(SCOPE.DOCUMENT)}: ${f.fileName || '—'}` : f.scope === 'TASK' ? `${L(SCOPE.TASK)}: ${f.taskName || '—'}` : L(SCOPE.PROJECT);
+    // the project in blue on top, then who wrote it and when, what it is about (grey) and the text
+    const scope = f.scope === 'DOCUMENT' ? `${L(SCOPE.DOCUMENT)}: ${f.fileName || '—'}` : f.scope === 'TASK' ? `${L(SCOPE.TASK)}: ${f.taskName || '—'}` : f.scope === 'STAGE' ? `${L(SCOPE.STAGE)}: ${f.stageName || '—'}` : T('المشروع كامل', 'The whole project');
     const decision = f.status && REVIEW[f.status] ? ` · ${L(REVIEW[f.status].label)}` : '';
     const pr = project(f.project);
-    return `<li><div class="sv-feed__meta"><strong>${esc(person(f.by))}</strong><span>${fmtDate(f.date)}</span><span class="sv-feed__scope">${esc(pr ? L(pr.name) : '')} · ${esc(scope)}${esc(decision)}</span></div>${f.text ? `<p>${esc(f.text)}</p>` : ''}</li>`;
+    return `<li>${pr ? `<span class="sv-feed__project">${esc(L(pr.name))}</span>` : ''}<div class="sv-feed__meta"><strong>${esc(person(f.by))}</strong><span>${fmtDate(f.date)}</span><span class="sv-feed__scope">${esc(scope)}${esc(decision)}</span></div>${f.text ? `<p>${esc(f.text)}</p>` : ''}</li>`;
   };
 
   function fileTable(files, withProject) {
@@ -708,27 +735,38 @@
     const m = db.meetings.find((x) => x.id === id);
     if (!m) return;
     const pr = project(m.project);
-    openDrawer(pr ? L(pr.name) : '', L(m.title), `<dl class="task-drawer__facts"><div><dt>${T('التاريخ', 'Date')}</dt><dd>${fmtDate(m.date)}</dd></div><div><dt>${T('الوقت', 'Time')}</dt><dd>${fmtTime(m.time)}</dd></div></dl>${m.agenda ? `<section class="task-drawer__block"><h3>${T('جدول الأعمال', 'Agenda')}</h3><p>${esc(m.agenda)}</p></section>` : ''}<section class="task-drawer__block"><h3>${T('ملاحظاتي على الاجتماع', 'My meeting notes')}</h3><p class="sv-muted sv-notes-hint">${T('تظهر ملاحظاتك لطلاب الفريق للقراءة فقط، وملاحظات الطلاب خاصة بهم.', 'The team students can read your notes (read-only); their own notes stay private.')}</p><p id="svNotesText" style="white-space:pre-line">${T('جارٍ التحميل…', 'Loading…')}</p><small class="sv-muted" id="svNotesMeta"></small>
-      <form class="sv-inline-form" id="svNotesForm" hidden><label class="visually-hidden" for="svNotesInput">${T('ملاحظات الاجتماع', 'Meeting notes')}</label><textarea id="svNotesInput" maxlength="20000" rows="5"></textarea><small class="field-error" hidden>${T('اكتب الملاحظات أولًا', 'Write the notes first')}</small><div class="sv-review-actions"><button class="sv-btn" type="submit">${T('حفظ', 'Save')}</button><button class="sv-btn sv-btn--text" data-notes-cancel type="button">${T('إلغاء', 'Cancel')}</button></div></form>
-      <button class="sv-btn sv-btn--ghost" id="svNotesEdit" type="button" hidden>${T('تعديل الملاحظات', 'Edit notes')}</button></section><section class="task-drawer__block"><h3>${T('المدعوون', 'Invitees')}</h3><p>${m.people.map(person).map(esc).join(T('، ', ', ')) || '—'}</p></section>`);
-    const form = qs('#svNotesForm'), input = qs('#svNotesInput'), editBtn = qs('#svNotesEdit'), text = qs('#svNotesText'), meta = qs('#svNotesMeta');
-    let current = '';
+    const mins = Number(m.duration) || 0; const h = Math.floor(mins / 60); const r = mins % 60;
+    const length = h ? T(`${h === 1 ? 'ساعة' : h === 2 ? 'ساعتان' : `${h} ساعات`}${r ? ` و${r} دقيقة` : ''}`, `${h} h${r ? ` ${r} min` : ''}`) : T(`${mins} دقيقة`, `${mins} min`);
+    const past = !m.upcoming || m.status === 'COMPLETED';
+    const people = (m.attendees || []).map((x) => `<li><span>${esc(person(x.id))}</span>${past && m.status !== 'CANCELLED' ? `<small class="${x.came ? 'is-came' : ''}">${x.came ? T('حضر', 'Attended') : T('لم يحضر', 'Did not attend')}</small>` : ''}</li>`).join('');
+    const cancelled = m.status === 'CANCELLED';
+    // same order as the students' panel: details, who was invited, the agenda, then the notes
+    openDrawer(pr ? L(pr.name) : '', L(m.title), `<dl class="task-drawer__facts"><div><dt>${T('التاريخ', 'Date')}</dt><dd>${fmtDate(m.date)}</dd></div><div><dt>${T('الوقت', 'Time')}</dt><dd>${fmtTime(m.time)}</dd></div>${mins ? `<div><dt>${T('المدة', 'Length')}</dt><dd>${esc(length)}</dd></div>` : ''}</dl>
+      <section class="task-drawer__block"><h3>${T('المدعوون', 'Invitees')}</h3>${people ? `<ul class="meeting-details__people">${people}</ul>` : '<p>—</p>'}</section>
+      ${m.agenda ? `<section class="task-drawer__block"><h3>${T('جدول الأعمال', 'Agenda')}</h3><p>${esc(m.agenda)}</p></section>` : ''}
+      <section class="task-drawer__block"><h3>${T('ملاحظاتي على الاجتماع', 'My meeting notes')}</h3><p class="sv-muted sv-notes-hint">${T('تظهر ملاحظاتك لطلاب الفريق للقراءة فقط، وملاحظات الطلاب خاصة بهم.', 'The team students can read your notes (read-only); their own notes stay private.')}</p>
+      ${cancelled ? `<p id="svNotesText" style="white-space:pre-line">${T('جارٍ التحميل…', 'Loading…')}</p>` : `<form class="sv-inline-form sv-notes-form" id="svNotesForm"><label class="visually-hidden" for="svNotesInput">${T('ملاحظات الاجتماع', 'Meeting notes')}</label><textarea id="svNotesInput" maxlength="20000" rows="6" placeholder="${T('اكتب ملاحظاتك على الاجتماع…', 'Write your notes on the meeting…')}" disabled></textarea><small class="field-error" hidden>${T('اكتب الملاحظات أولًا', 'Write the notes first')}</small><div class="sv-notes-actions"><button class="sv-btn" type="submit">${T('حفظ', 'Save')}</button><button class="sv-btn sv-btn--ghost" data-notes-cancel type="button">${T('إلغاء', 'Cancel')}</button></div></form>`}
+      <small class="sv-muted" id="svNotesMeta"></small></section>`);
+    const form = qs('#svNotesForm'), input = qs('#svNotesInput'), text = qs('#svNotesText'), meta = qs('#svNotesMeta');
+    let saved = '';
     try {
       const n = await Api.get(`/meetings/${encodeURIComponent(id)}/notes`);
-      current = (n && n.exists && n.content) || '';
-      text.textContent = current || T('لم تُكتب ملاحظات بعد.', 'No notes yet.');
+      saved = (n && n.exists && n.content) || '';
+      if (text) text.textContent = saved || T('لم تُكتب ملاحظات.', 'No notes were written.');
+      if (input) { input.value = saved; input.disabled = false; }
       meta.textContent = n && n.exists ? `${T('آخر تحديث', 'Last updated')}: ${fmtDate(dayOf(n.updatedAt))}` : '';
-      editBtn.hidden = m.status === 'CANCELLED';
-    } catch (e) { text.textContent = Api.message(e); }
-    editBtn.addEventListener('click', () => { input.value = current; form.hidden = false; editBtn.hidden = true; input.focus(); });
-    qs('[data-notes-cancel]', form).addEventListener('click', () => { form.hidden = true; editBtn.hidden = false; });
+    } catch (e) { if (text) text.textContent = Api.message(e); else meta.textContent = Api.message(e); }
+    if (!form) return;
+    // "cancel" puts back what was saved
+    qs('[data-notes-cancel]', form).addEventListener('click', () => { input.value = saved; input.classList.remove('is-invalid'); form.querySelector('.field-error').hidden = true; });
     form.addEventListener('submit', (e) => {
       e.preventDefault();
       const v = input.value.trim(); const err = form.querySelector('.field-error');
       input.classList.toggle('is-invalid', !v); err.hidden = !!v;
       if (!v) { input.focus(); return; }
       act(form.querySelector('[type="submit"]'), () => Api.put(`/meetings/${encodeURIComponent(id)}/notes`, { content: v }), () => {
-        openNotes(id); toast(T('حُفظت ملاحظات الاجتماع.', 'Meeting notes saved.'));
+        saved = v; meta.textContent = `${T('آخر تحديث', 'Last updated')}: ${fmtDate(dayOf(new Date()))}`;
+        m.hasNotes = true; toast(T('حُفظت ملاحظات الاجتماع.', 'Meeting notes saved.'));
       });
     });
   }

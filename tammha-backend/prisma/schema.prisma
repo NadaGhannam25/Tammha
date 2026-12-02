@@ -585,6 +585,7 @@ model Milestone {
   project   Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
   createdBy User    @relation("createdBy", fields: [createdById], references: [id])
   tasks     Task[]
+  feedbacks Feedback[]
 
   // P06: milestones are always listed per project, ordered by due date
   @@index([projectId, dueDate])
@@ -779,6 +780,8 @@ model Feedback {
   documentVersion Int? // document version that was reviewed
   // feedback on one task (written by the project's supervisor; never changes the task)
   taskId          String?
+  // feedback on one project stage (whole stage); null = not about a stage
+  milestoneId     String?
   // P08: review decision recorded with this feedback (null = comment only)
   status          SubmissionStatus?
   createdAt       DateTime          @default(now())
@@ -786,7 +789,8 @@ model Feedback {
 
   project    Project?  @relation(fields: [projectId], references: [id], onDelete: SetNull)
   document   Document? @relation(fields: [documentId], references: [id], onDelete: SetNull)
-  task       Task?     @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  task       Task?      @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  milestone  Milestone? @relation(fields: [milestoneId], references: [id], onDelete: Cascade)
   givenBy    User      @relation("givenBy", fields: [givenById], references: [id], onDelete: Cascade)
   receivedBy User?     @relation("receivedBy", fields: [receivedById], references: [id], onDelete: Cascade)
 
@@ -795,6 +799,7 @@ model Feedback {
   @@index([receivedById])
   @@index([documentId])
   @@index([taskId])
+  @@index([milestoneId])
   @@map("feedbacks")
 }
 

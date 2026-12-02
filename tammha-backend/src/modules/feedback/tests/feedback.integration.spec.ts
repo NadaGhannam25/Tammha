@@ -659,6 +659,77 @@ describe('Feedback & submission status (integration)', () => {
   });
 
   // ==================================================================
+  describe('Supervisor feedback on a project stage (QA 40)', () => {
+    let stageA = '';
+    let stageB = '';
+    beforeAll(async () => {
+      stageA = (await db.milestone.create({
+        data: {
+          title: 'Design',
+          projectId: projectA,
+          createdById: users.alice.id,
+        },
+      }))!.id;
+      stageB = (await db.milestone.create({
+        data: {
+          title: 'Testing',
+          projectId: projectB,
+          createdById: users.erin.id,
+        },
+      }))!.id;
+    });
+
+    it('the supervisor writes a note on a whole stage; it is listed with the stage and the team is notified', async () => {
+      const notified = db.notification.rows.length;
+      const res = await give('supA', {
+        milestoneId: stageA,
+        comment: 'Finish the use case diagram first',
+      }).expect(201);
+      expect(res.body).toMatchObject({
+        projectId: projectA,
+        milestoneId: stageA,
+        milestone: { id: stageA, title: 'Design' },
+        taskId: null,
+        documentId: null,
+      });
+      const created = db.notification.rows.slice(notified);
+      expect(created.map((n: any) => n.userId).sort()).toEqual(
+        [users.alice.id, users.bob.id].sort(),
+      );
+      expect(created[0].message).toBe(
+        'Your supervisor left feedback on the stage "Design".',
+      );
+      const list = await http()
+        .get(`${API}/feedback?projectId=${projectA}`)
+        .set(as('alice'))
+        .expect(200);
+      const item = list.body.items.find((f: any) => f.id === res.body.id);
+      expect(item.milestone).toEqual({ id: stageA, title: 'Design' });
+    });
+
+    it('a stage of another project, an unknown stage or two targets are refused', async () => {
+      const mismatch = await give('supA', {
+        projectId: projectA,
+        milestoneId: stageB,
+        comment: 'x',
+      }).expect(400);
+      expect(mismatch.body.code).toBe('MILESTONE_PROJECT_MISMATCH');
+      await give('supA', { milestoneId: stageB, comment: 'x' }).expect(403);
+      const missing = await give('supA', {
+        milestoneId: 'nope',
+        comment: 'x',
+      }).expect(404);
+      expect(missing.body.code).toBe('MILESTONE_NOT_FOUND');
+      const both = await give('supA', {
+        milestoneId: stageA,
+        documentId: docA,
+        comment: 'x',
+      }).expect(400);
+      expect(both.body.code).toBe('FEEDBACK_TARGET_REQUIRED');
+    });
+  });
+
+  // ==================================================================
   describe('Edit own feedback', () => {
     let mine = '';
     let decision = '';

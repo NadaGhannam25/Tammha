@@ -679,9 +679,12 @@ export function createInMemoryPrisma() {
       documentVersion: null,
       status: null,
       taskId: null,
+      milestoneId: null,
     }),
     relations: {
       givenBy: (r) => db.user.rows.find((u: Row) => u.id === r.givenById),
+      milestone: (r) =>
+        db.milestone.rows.find((m: Row) => m.id === r.milestoneId),
       document: (r) => db.document.rows.find((d: Row) => d.id === r.documentId),
       task: (r) => db.task.rows.find((t: Row) => t.id === r.taskId),
       project: (r) => db.project.rows.find((p: Row) => p.id === r.projectId),
@@ -946,6 +949,10 @@ export function createInMemoryPrisma() {
     db.task.rows
       .filter((t: Row) => t.milestoneId === removed.id)
       .forEach((t: Row) => (t.milestoneId = null)); // SetNull
+    // feedbacks.milestoneId -> milestones.id ON DELETE CASCADE
+    db.feedback.rows = db.feedback.rows.filter(
+      (f: Row) => f.milestoneId !== removed.id,
+    );
     return removed;
   };
 

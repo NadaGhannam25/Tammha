@@ -1477,3 +1477,85 @@ html body .lang-toggle.lang-toggle--short{min-width:46px;height:36px;padding:0 1
 .sv-page .sv-feed__meta--split{display:flex;width:100%;justify-content:space-between;flex-wrap:nowrap}
 /* AI assistant: the question box sits a little higher, with room under it */
 .sv-page .sv-ai__form{padding-bottom:22px}
+
+/* ===== QA 40 ===== */
+/* login / register: eye button inside the password field */
+.pw-field{position:relative;display:block;min-width:0}
+.pw-field input{width:100%;padding-inline-end:42px!important}
+.pw-eye{position:absolute;inset-inline-end:8px;top:50%;transform:translateY(-50%);display:flex;align-items:center;justify-content:center;width:30px;height:30px;padding:0;border:0;border-radius:8px;background:none;color:#7a8a96;cursor:pointer}
+.pw-eye:hover{color:#2f4b5b;background:#f1f5f7}
+.pw-eye svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+/* tasks: a "stage" column (blue text) and a stage filter next to "add task" */
+@media(min-width:901px){.tasks-card .tasks-row{grid-template-columns:minmax(0,2.2fr) minmax(100px,1fr) minmax(110px,1fr) 110px 130px 76px}}
+.tasks-row__stage{color:#0a6fdc;font-weight:700;font-size:13px}
+.tasks-stage-filter{display:flex;align-items:center;gap:8px;margin:0;font-size:13px;font-weight:700;color:#4a5a66}
+.tasks-stage-filter[hidden]{display:none}
+.tasks-stage-filter select{height:40px;min-width:170px;padding:0 12px;border:1px solid #d8e1e7;border-radius:10px;background:#fff;color:#1f2d3a;font:inherit;font-size:13px}
+@media(max-width:900px){.tasks-card .tasks-row{grid-template-columns:minmax(0,1fr) 100px 86px}.tasks-card .tasks-row>:nth-child(2),.tasks-card .tasks-row>:nth-child(3),.tasks-card .tasks-row>:nth-child(5){display:none}.tasks-card .tasks-row>:nth-child(4){display:block}}
+@media(max-width:600px){.tasks-card .tasks-row{grid-template-columns:minmax(0,1fr) 70px}.tasks-card .tasks-row>:nth-child(4){display:none}.tasks-stage-filter{width:100%}.tasks-stage-filter select{flex:1}}
+/* task panel: facts, one edit block, attachments, white note/comment cards, one save at the end */
+.task-deadline{font-weight:700}
+.task-deadline.is-late{color:#d92d20}
+.task-deadline.is-today{color:#b26a00}
+.task-deadline.is-ok{color:#1e8e4f}
+.task-edit-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.task-edit-grid label{display:flex;flex-direction:column;gap:6px;margin:0;font-size:12.5px;font-weight:700;color:#4a5a66}
+.task-edit-grid label[hidden]{display:none}
+.task-edit-grid select,.task-edit-grid input{height:42px;padding:0 12px;border:1px solid #d8e1e7;border-radius:10px;background:#fff;color:#1f2d3a;font:inherit;font-size:13.5px}
+.task-edit-grid .is-invalid{border-color:#d92d20}
+.task-attach{margin-top:8px}
+.task-attach__add{width:100%;min-height:42px;border:1px dashed #c9d6df;border-radius:10px;background:#fbfcfd;color:#4a5a66;font:inherit;font-size:13.5px;font-weight:700;cursor:pointer}
+.task-attach__add:hover{border-color:#0a6fdc;color:#0a6fdc}
+.task-attach__picker{display:grid;gap:8px;margin-top:8px}
+.task-attach__picker[hidden]{display:none}
+.task-attach__picker select{height:42px;padding:0 12px;border:1px solid #d8e1e7;border-radius:10px;background:#fff;font:inherit;font-size:13px}
+.task-attach__upload{display:flex;align-items:center;justify-content:center;min-height:42px;border:1px solid #d8e1e7;border-radius:10px;background:#fff;color:#1f2d3a;font-size:13.5px;font-weight:700;cursor:pointer}
+.task-attach__upload:hover{border-color:#0a6fdc;color:#0a6fdc}
+.task-drawer__files{display:grid;gap:8px;margin:0;padding:0;list-style:none}
+.task-file.is-pending{border-style:dashed}
+.task-cards{display:grid;gap:8px;margin:0;padding:0;list-style:none}
+.task-cards>li.task-card,.task-feedback__list li.task-card:not(.task-drawer__none){padding:10px 12px;border:1px solid #dde6ec;border-radius:12px;background:#fff;border-inline-start-width:1px;box-shadow:none}
+.task-drawer__footer{display:grid;gap:10px;padding-top:16px;margin-top:4px;border-top:1px solid #edf1f4}
+.task-drawer__footer[hidden]{display:none}
+.task-drawer__save-row{display:flex;align-items:center;gap:10px}
+.task-drawer__save-row[hidden]{display:none}
+.task-save{flex:1;min-height:44px;border:0;border-radius:10px;background:#0a6fdc;color:#fff;font:inherit;font-size:14px;font-weight:700;cursor:pointer}
+.task-delete{min-height:44px;padding:0 16px;border:0;background:none;color:#c0392b;font:inherit;font-size:13.5px;font-weight:700;cursor:pointer}
+.task-delete[hidden],.task-done[hidden]{display:none}
+.task-done{width:100%;min-height:44px;border:0;border-radius:10px;background:#1e9e5a;color:#fff;font:inherit;font-size:14px;font-weight:700;cursor:pointer}
+.task-done:hover{background:#188a4d}
+.task-save:disabled,.task-done:disabled{opacity:.6;cursor:default}
+/* supervisor notes list: the project name in blue above the writer's name */
+.sv-feed__project{display:block;margin-bottom:4px;color:#2f7f99;font-size:12.5px;font-weight:700}
+/* supervisor task panel: people's words in white boxes, platform text plain and grey */
+.sv-system{margin:0;color:#8a98a3;font-size:12.5px;list-style:none}
+.sv-page .task-cards>li.task-card{padding:10px 12px;border:1px solid #dde6ec;border-radius:12px;background:#fff}
+.sv-page .task-cards .task-comment__meta{display:flex;align-items:center;gap:8px;font-size:12.5px}
+.sv-page .task-cards .task-comment__meta time{margin-inline-start:auto;color:#8a98a3;font-size:11.5px}
+.sv-page .task-cards p{margin:4px 0 0;font-size:13.5px;color:#1f2d3a;line-height:1.7}
+/* supervisor meeting notes: save and cancel side by side; "view notes" in the supervisor colour */
+.sv-page .sv-notes-form textarea{width:100%;min-height:130px}
+.sv-page .sv-notes-actions{display:flex;gap:10px;margin-top:10px}
+.sv-page .sv-notes-actions .sv-btn{min-width:110px;justify-content:center}
+.sv-page #svDrawer .meeting-details__people{margin-top:2px}
+.sv-page .meeting-action-button--notes{background:var(--sv-blue,#7fb6ca)!important;border-color:var(--sv-blue,#7fb6ca)!important;color:#fff!important;box-shadow:none!important}
+.sv-page .meeting-action-button--notes:hover{filter:brightness(.95)}
+/* supervision requests (design A): one card, sky bar on top, one line per request */
+.sv-page .sv-requests{gap:0;background:#fff;border:1px solid #cfe6ee;border-radius:16px;overflow:hidden}
+.sv-page .sv-requests .sv-requests__bar{border-radius:0;margin:0}
+.sv-page .sv-requests.is-open .sv-requests__list{display:block}
+.sv-page .sv-request--row{display:grid;grid-template-columns:44px minmax(0,1.4fr) minmax(0,.9fr) 110px auto;gap:16px;align-items:center;margin:0;padding:14px 18px;border:0;border-top:1px solid #e6eef2;border-radius:0;box-shadow:none;background:#fff}
+.sv-page .sv-request__logo{width:44px;height:44px;border-radius:12px;background:linear-gradient(135deg,#8cc3d6,#5d9fb6);color:#fff;display:grid;place-items:center;font-weight:800;font-size:18px}
+.sv-page .sv-request__main{min-width:0}
+.sv-page .sv-request__main h2{margin:0;font-size:14.5px;color:var(--sv-ink,#1f2d3a)}
+.sv-page .sv-request__main p{margin:2px 0 0;font-size:12.5px;color:#6b7c88;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sv-page .sv-request__by{display:flex;flex-direction:column;font-size:12.5px;color:#4a5a66}
+.sv-page .sv-request__by b{color:var(--sv-ink,#1f2d3a)}
+.sv-page .sv-request--row .sv-request__date{font-size:12px;color:#8a98a3;position:static}
+.sv-page .sv-request--row .sv-request__actions{display:flex;gap:8px;margin:0;justify-content:flex-end}
+.sv-page .sv-request--row .sv-btn{min-width:0;padding-inline:16px}
+.sv-page .sv-btn--reject{color:#c0392b!important;border-color:#f0c9c4!important}
+@media(max-width:1100px){.sv-page .sv-request--row{grid-template-columns:44px minmax(0,1fr) auto}.sv-page .sv-request--row .sv-request__by,.sv-page .sv-request--row .sv-request__date{display:none}}
+@media(max-width:640px){.sv-page .sv-request--row{grid-template-columns:44px minmax(0,1fr)}.sv-page .sv-request--row .sv-request__actions{grid-column:1/-1;justify-content:stretch}.sv-page .sv-request--row .sv-request__actions .sv-btn{flex:1}}
+/* new note: red star on the required fields */
+#fbForm label.is-req>span:first-child::after{content:" *";color:#d92d20;font-weight:700}

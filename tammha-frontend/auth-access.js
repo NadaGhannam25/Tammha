@@ -13,6 +13,23 @@
   const ROLES = ['student', 'supervisor'];
   // Personal mailboxes are refused (backend: PERSONAL_EMAIL_DOMAINS).
   const PERSONAL_DOMAINS = ['gmail.com', 'googlemail.com', 'outlook.com', 'hotmail.com', 'live.com', 'msn.com', 'yahoo.com', 'icloud.com', 'me.com', 'aol.com', 'proton.me', 'protonmail.com', 'gmx.com', 'mail.com', 'yandex.com'];
+  // wake the server while the visitor types: after a quiet period the first request can be slow
+  try { const base = (window.TAMMHA_CONFIG || {}).apiBaseUrl; if (base) fetch(base.replace(/\/+$/, '') + '/health', { cache: 'no-store' }).catch(() => {}); } catch (e) { /* ignore */ }
+
+  // ----- show / hide the password (eye button inside the field) -----
+  const EYE = '<svg aria-hidden="true" viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>';
+  const EYE_OFF = '<svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 3l18 18"/><path d="M10.6 5.1A10.9 10.9 0 0 1 12 5c6.5 0 10 7 10 7a17.6 17.6 0 0 1-3.2 4.2M6.6 6.6A17.3 17.3 0 0 0 2 12s3.5 7 10 7a10.3 10.3 0 0 0 5.4-1.6"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg>';
+  const en = () => document.documentElement.lang === 'en';
+  form.querySelectorAll('input[type="password"]').forEach((input) => {
+    input.dataset.pw = '1';
+    const wrap = document.createElement('span'); wrap.className = 'pw-field';
+    input.parentNode.insertBefore(wrap, input); wrap.appendChild(input);
+    const eye = document.createElement('button'); eye.type = 'button'; eye.className = 'pw-eye'; eye.innerHTML = EYE;
+    const label = () => { const shown = input.type === 'text'; eye.setAttribute('aria-pressed', String(shown)); eye.setAttribute('aria-label', shown ? (en() ? 'Hide the password' : 'إخفاء كلمة المرور') : (en() ? 'Show the password' : 'إظهار كلمة المرور')); };
+    label();
+    eye.addEventListener('click', () => { input.type = input.type === 'password' ? 'text' : 'password'; eye.innerHTML = input.type === 'text' ? EYE_OFF : EYE; label(); input.focus(); });
+    wrap.appendChild(eye);
+  });
   const verifyNotice = document.querySelector('[data-verify-notice]');
   if (verifyNotice && new URLSearchParams(location.search).get('verify') === '1') verifyNotice.hidden = false;
 
@@ -71,8 +88,8 @@
       if (domains.length && !domains.some((x) => d === x || d.endsWith(`.${x}`))) return isEnglish() ? `Use a university e-mail of the selected university (${domains.join(', ')})` : `استخدم البريد الجامعي التابع للجامعة المختارة (${domains.join('، ')})`;
     }
     if (input.hasAttribute('data-student-number') && !/^[A-Za-z0-9-]{4,30}$/.test(value)) return 'أدخل الرقم الجامعي كما في بطاقتك الجامعية';
-    if (form.dataset.authForm === 'register' && input.type === 'password') {
-      const [password, confirmation] = form.querySelectorAll('input[type="password"]');
+    if (form.dataset.authForm === 'register' && input.dataset.pw) {
+      const [password, confirmation] = form.querySelectorAll('input[data-pw]');
       if (input === password && (value.length < 8 || !/[A-Za-z\u0600-\u06FF]/.test(value) || !/\d/.test(value))) return 'كلمة المرور 8 أحرف على الأقل، وتحتوي على حرف ورقم';
       if (input === confirmation && value !== password.value.trim()) return 'كلمتا المرور غير متطابقتين';
     }
@@ -171,7 +188,7 @@
     submit.disabled = true;
     try {
       if (form.dataset.authForm === 'login') {
-        const [email, password] = [form.querySelector('input[type="email"]').value.trim(), form.querySelector('input[type="password"]').value];
+        const [email, password] = [form.querySelector('input[type="email"]').value.trim(), form.querySelector('input[data-pw]').value];
         // from the click until the next page opens: only the Tammha logo and "جارٍ تسجيل الدخول"
         // on a plain screen (no waiting messages); on an error the form comes back with the message
         window.addEventListener('pageshow', (ev) => { if (ev.persisted) { document.querySelectorAll('.tm-loader--solid').forEach((n) => n.remove()); document.body.classList.remove('tm-loading'); } }, { once: true });
@@ -209,7 +226,7 @@
         firstName: fullName[0],
         lastName: fullName.slice(1).join(' ') || undefined,
         email,
-        password: form.querySelectorAll('input[type="password"]')[0].value,
+        password: form.querySelectorAll('input[data-pw]')[0].value,
         ...(uniSelect.value === OTHER ? { universityName: otherInput.value.trim() } : { universityId: uniSelect.value }),
         role: isSupervisor ? 'SUPERVISOR' : 'STUDENT',
         ...(isSupervisor ? {} : { studentNumber: form.querySelector('[data-student-number]').value.trim(), accountEmailIsUniversityEmail: true })

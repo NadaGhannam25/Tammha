@@ -46,7 +46,7 @@ class FeedbackContentDto {
 export class CreateFeedbackDto extends FeedbackContentDto {
   @ApiPropertyOptional({
     description:
-      'Project feedback. Optional when documentId or taskId is given.',
+      'Project feedback. Optional when documentId, taskId or milestoneId is given.',
   })
   @IsOptional()
   @IsString()
@@ -67,6 +67,15 @@ export class CreateFeedbackDto extends FeedbackContentDto {
   @IsString()
   @IsNotEmpty()
   taskId?: string;
+
+  @ApiPropertyOptional({
+    description:
+      'Feedback on a whole project stage (milestone); not with documentId or taskId.',
+  })
+  @IsOptional()
+  @IsString()
+  @IsNotEmpty()
+  milestoneId?: string;
 
   @ApiPropertyOptional({
     enum: REVIEW_STATUSES,

@@ -2,6 +2,15 @@
 // Keys are the exact Arabic strings of the student pages (whitespace collapsed).
 // Pages with their own translations (data-en attributes, supervisor.js, landing.js) do not need entries here.
 window.TAMMHA_EN = {
+ "تعديل المهمة": "Edit the task",
+ "الموعد": "Deadline",
+ "+ إضافة مرفق": "+ Add an attachment",
+ "رفع ملف من جهازك": "Upload a file from your device",
+ "تم تنفيذ المهمة": "Task done",
+ "حدد تاريخ التسليم": "Choose the due date",
+ "كل المراحل": "All stages",
+ "تصفية حسب المرحلة": "Filter by stage",
+ "ملف من ملفات المشروع": "A project file",
  "تممها | الملفات": "Tammha | Files",
  "التنقل الرئيسي": "Main navigation",
  "تممها — الرئيسية": "Tammha — Home",

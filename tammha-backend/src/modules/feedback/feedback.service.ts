@@ -40,12 +40,14 @@ const FEEDBACK_SELECT = {
   comment: true,
   category: true,
   taskId: true,
+  milestoneId: true,
   status: true,
   createdAt: true,
   updatedAt: true,
   givenBy: { select: PUBLIC_USER_SELECT },
   document: { select: { id: true, title: true } },
   task: { select: { id: true, title: true } },
+  milestone: { select: { id: true, title: true } },
 } satisfies Prisma.FeedbackSelect;
 
 type FeedbackRow = Prisma.FeedbackGetPayload<{
@@ -93,6 +95,7 @@ export class FeedbackService {
       dto.projectId,
       dto.documentId,
       dto.taskId,
+      dto.milestoneId,
     );
     const project = await this.access.assertSupervisorOfProject(
       user,
@@ -164,6 +167,7 @@ export class FeedbackService {
           documentId: target.document?.id ?? null,
           documentVersion,
           taskId: target.task?.id ?? null,
+          milestoneId: target.milestone?.id ?? null,
           givenById: user.id,
           receivedById:
             target.document?.uploadedById ?? target.task?.assignedToId ?? null,
@@ -183,6 +187,8 @@ export class FeedbackService {
           documentTitle: target.document?.title ?? null,
           taskId: target.task?.id ?? null,
           taskTitle: target.task?.title ?? null,
+          milestoneId: target.milestone?.id ?? null,
+          milestoneTitle: target.milestone?.title ?? null,
           status: dto.status ?? null,
         }),
         tx,
@@ -258,6 +264,8 @@ export class FeedbackService {
             documentTitle: current.document?.title ?? null,
             taskId: current.taskId,
             taskTitle: current.task?.title ?? null,
+            milestoneId: current.milestoneId,
+            milestoneTitle: current.milestone?.title ?? null,
             status: current.status,
           }),
           tx,
@@ -350,14 +358,40 @@ export class FeedbackService {
     projectId?: string,
     documentId?: string,
     taskId?: string,
+    milestoneId?: string,
   ) {
-    if (documentId && taskId) {
+    if ([documentId, taskId, milestoneId].filter(Boolean).length > 1) {
       throw new BadRequestException(
         workspaceError(
           E.FEEDBACK_TARGET_REQUIRED,
-          'Feedback is on a document OR a task, not both',
+          'Feedback is on a document, a task OR a stage, not more than one',
         ),
       );
+    }
+    if (milestoneId) {
+      const milestone = await this.prisma.milestone.findUnique({
+        where: { id: milestoneId },
+        select: { id: true, title: true, projectId: true },
+      });
+      if (!milestone) {
+        throw new NotFoundException(
+          workspaceError(E.MILESTONE_NOT_FOUND, 'Stage not found'),
+        );
+      }
+      if (projectId && projectId !== milestone.projectId) {
+        throw new BadRequestException(
+          workspaceError(
+            E.MILESTONE_PROJECT_MISMATCH,
+            'The stage belongs to a different project',
+          ),
+        );
+      }
+      return {
+        projectId: milestone.projectId,
+        document: null,
+        task: null,
+        milestone,
+      };
     }
     if (taskId) {
       const task = await this.prisma.task.findUnique({
@@ -373,18 +407,18 @@ export class FeedbackService {
           ),
         );
       }
-      return { projectId: task.projectId, document: null, task };
+      return { projectId: task.projectId, document: null, task, milestone: null };
     }
     if (!documentId) {
       if (!projectId) {
         throw new BadRequestException(
           workspaceError(
             E.FEEDBACK_TARGET_REQUIRED,
-            'Send projectId, documentId or taskId',
+            'Send projectId, documentId, taskId or milestoneId',
           ),
         );
       }
-      return { projectId, document: null, task: null };
+      return { projectId, document: null, task: null, milestone: null };
     }
     const document = await this.prisma.document.findUnique({
       where: { id: documentId },
@@ -399,7 +433,12 @@ export class FeedbackService {
         ),
       );
     }
-    return { projectId: document.projectId, document, task: null };
+    return {
+      projectId: document.projectId,
+      document,
+      task: null,
+      milestone: null,
+    };
   }
 
   private async loadOrThrow(
@@ -424,6 +463,8 @@ export class FeedbackService {
       document: row.document,
       taskId: row.taskId,
       task: row.task,
+      milestoneId: row.milestoneId,
+      milestone: row.milestone,
       supervisorId: row.givenById,
       supervisor: row.givenBy,
       comment: row.comment,
@@ -454,6 +495,8 @@ function feedbackNotification(
     documentTitle: string | null;
     taskId: string | null;
     taskTitle: string | null;
+    milestoneId: string | null;
+    milestoneTitle: string | null;
     status: SubmissionStatus | null;
   },
 ) {
@@ -461,7 +504,9 @@ function feedbackNotification(
     ? `"${ctx.documentTitle}"`
     : ctx.taskTitle
       ? `the task "${ctx.taskTitle}"`
-      : 'your project';
+      : ctx.milestoneTitle
+        ? `the stage "${ctx.milestoneTitle}"`
+        : 'your project';
   let title: string;
   let message: string;
   if (kind === 'created' && ctx.status) {
@@ -498,7 +543,9 @@ function feedbackNotification(
       documentTitle: ctx.documentTitle,
       taskId: ctx.taskId,
       taskTitle: ctx.taskTitle,
-      itemTitle: ctx.documentTitle ?? ctx.taskTitle ?? null,
+      milestoneId: ctx.milestoneId,
+      milestoneTitle: ctx.milestoneTitle,
+      itemTitle: ctx.documentTitle ?? ctx.taskTitle ?? ctx.milestoneTitle ?? null,
       status: ctx.status,
     },
   };

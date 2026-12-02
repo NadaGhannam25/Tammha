@@ -33,7 +33,7 @@
     LOW: ['منخفضة', 'Low'],
     MEDIUM: ['متوسطة', 'Medium'],
     HIGH: ['عالية', 'High'],
-    CRITICAL: ['حرجة', 'Critical']
+    CRITICAL: ['عالية', 'High'] // no longer offered (QA 40); older tasks show as high
   };
 
   // Project stages (= backend milestones). OVERDUE is computed, never chosen.
@@ -85,7 +85,8 @@
   const FEEDBACK_TARGETS = {
     PROJECT: ['المشروع', 'Project'],
     DOCUMENT: ['ملف', 'File'],
-    TASK: ['مهمة', 'Task']
+    TASK: ['مهمة', 'Task'],
+    STAGE: ['مرحلة', 'Stage']
   };
 
   const isOpenTask = (status) => !CLOSED_TASK_STATUSES.includes(status);
