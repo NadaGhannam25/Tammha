@@ -180,9 +180,10 @@
     if (!edit) return;
     const linked = new Set([...attached.filter((a) => !removed.has(a.id)).map((a) => a.documentId), ...pendingDocs.map((d) => d.id)]);
     const free = (projectDocs || []).filter((d) => !linked.has(d.id));
-    $('taskAttachSelect').innerHTML = `<option value="">${esc(free.length ? T('اختر ملفًا من ملفات المشروع', 'Choose a project file') : T('لا توجد ملفات أخرى في المشروع', 'No other project files'))}</option>` + free.map((d) => `<option value="${esc(d.id)}">${esc(d.title)} — ${esc(d.fileName || '')}</option>`).join('');
+    $('taskAttachSelect').innerHTML = `<option value="">${esc(free.length ? T('أو اختر ملفًا من ملفات المشروع', 'Or choose a project file') : T('لا توجد ملفات أخرى في المشروع', 'No other project files'))}</option>` + free.map((d) => `<option value="${esc(d.id)}">${esc(d.title)} — ${esc(d.fileName || '')}</option>`).join('');
     $('taskAttachSelect').disabled = !free.length;
     $('taskAttachSelect').hidden = !free.length; // QA 41: no empty "no other files" box
+    $('taskAttachPicker').hidden = !free.length; // QA 46: one upload button; the project files list shows under it only when there are files
   }
   // ----- QA 41: supervisor review of the task's files -----
   let review = null;
@@ -247,7 +248,6 @@
     const unFile = event.target.closest('[data-unpick-file]'); if (unFile) pendingFiles.splice(Number(unFile.dataset.unpickFile), 1);
     if (detach || unDoc || unFile) drawFiles(task);
   });
-  $('taskAttachToggle').addEventListener('click', () => { $('taskAttachPicker').hidden = !$('taskAttachPicker').hidden; });
   $('taskAttachSelect').addEventListener('change', (event) => {
     const d = (projectDocs || []).find((x) => x.id === event.target.value); if (!d || !current) return;
     pendingDocs.push(d); drawFiles(current);

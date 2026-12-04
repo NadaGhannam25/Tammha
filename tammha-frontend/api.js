@@ -297,7 +297,9 @@
   function message(err) {
     if (!err) return '';
     const code = err.code || err.name;
-    if (MESSAGES[code]) return T(...MESSAGES[code]);
+    // QA 46: an AI error carries a short reference (the exact reason) for support, e.g. «الرمز: AI_PROVIDER_RATE_LIMITED/429»
+    const ref = err.details && err.details.reason ? ` (${T('الرمز', 'Ref')}: ${err.details.reason}${err.details.providerStatus ? '/' + err.details.providerStatus : ''})` : '';
+    if (MESSAGES[code]) return T(...MESSAGES[code]) + ref;
     if (err.status === 401) return T(...MESSAGES.UNAUTHORIZED);
     if (err.status === 403) return T(...MESSAGES.FORBIDDEN);
     if (err.status === 404) return T(...MESSAGES.NOT_FOUND);

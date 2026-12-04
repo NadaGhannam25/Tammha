@@ -2,7 +2,7 @@ import type { AiFeature } from './ai-features';
 import type { ProjectContext } from '../context/project-context.service';
 import type { HandbookExcerpt } from '../handbook/handbook-retrieval';
 
-export const PROMPT_VERSION = 'guidance-v2';
+export const PROMPT_VERSION = 'guidance-v3';
 
 /** Same rules for every feature. Data blocks are explicitly NOT instructions. */
 export const SYSTEM_INSTRUCTION = [
@@ -24,6 +24,13 @@ export const SYSTEM_INSTRUCTION = [
   '7. <conversation> holds earlier messages of the same chat, for continuity only.',
   '8. Describe the project only from <project_context>: never say that a task, milestone or document is completed, ' +
     'approved or submitted unless the context says so, and never invent tasks, milestones, dates or progress.',
+  '9. Set replyType. OUT_OF_SCOPE: the question is not about this graduation project, its team, its handbook or ' +
+    'graduation-project work (e.g. restaurants, news, general trivia); then do not answer it: write one short polite ' +
+    'sentence in answer saying it is outside what you help with, leave the other arrays empty. NO_INFO: the question ' +
+    'is about the project but neither <project_context> nor the handbook excerpts hold the answer; say plainly that ' +
+    'the information is not available to you and do not guess. INSUFFICIENT_DATA: the project data is too thin to ' +
+    'answer well (no clear overview, objectives, milestones or tasks); list what is missing in missingInfo (short ' +
+    'items in the answer language). Otherwise ANSWER.',
 ].join('\n');
 
 const TAGS =

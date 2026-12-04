@@ -640,6 +640,13 @@ export class AISupportService {
   mapError(error: unknown): { code: string; http: HttpException } {
     if (error instanceof AiProviderError) {
       const code = error.code;
+      // QA 46: the exact reason travels as a short reference shown under the message (no provider text)
+      const ref = {
+        reason: code,
+        ...(error.providerStatus
+          ? { providerStatus: error.providerStatus }
+          : {}),
+      };
       switch (code) {
         case 'AI_PROVIDER_TIMEOUT':
           return {
@@ -648,6 +655,7 @@ export class AISupportService {
               err(
                 code,
                 'The AI service took too long to answer. Please try again.',
+                ref,
               ),
             ),
           };
@@ -659,6 +667,7 @@ export class AISupportService {
               err(
                 'AI_PROVIDER_UNAVAILABLE',
                 'The AI service is busy or unavailable. Please try again later.',
+                ref,
               ),
             ),
           };
@@ -669,6 +678,7 @@ export class AISupportService {
               err(
                 code,
                 'The AI service declined to answer this request. Please rephrase it.',
+                ref,
               ),
             ),
           };
@@ -679,6 +689,7 @@ export class AISupportService {
               err(
                 'AI_PROVIDER_ERROR',
                 'The AI service is not configured correctly. Please contact the administrator.',
+                ref,
               ),
             ),
           };
@@ -689,6 +700,7 @@ export class AISupportService {
               err(
                 'AI_INVALID_RESPONSE',
                 'The AI service returned an unusable answer. Please try again.',
+                ref,
               ),
             ),
           };

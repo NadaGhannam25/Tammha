@@ -78,7 +78,8 @@
     const feedback = items(fb).map((f) => ({ id: f.id, project: f.projectId || pid, scope: f.documentId ? 'DOCUMENT' : f.taskId ? 'TASK' : f.milestoneId ? 'STAGE' : 'PROJECT', file: f.documentId, fileName: f.document ? f.document.title || f.document.fileName : '', task: f.taskId, taskName: f.task ? f.task.title : '', stage: f.milestoneId || null, stageName: f.milestone ? f.milestone.title : '', status: f.status, by: remember(f.supervisor) || f.supervisorId, date: dayOf(f.createdAt), at: f.createdAt, text: f.comment || '' }));
     const now = Date.now();
     const meetings = items(meets).map((m) => ({ id: m.id, project: m.projectId || pid, title: m.title, agenda: m.description || '', date: dayOf(m.scheduledAt), time: timeOf(m.scheduledAt), duration: m.durationMinutes, status: m.status,
-      upcoming: m.status === 'SCHEDULED' && new Date(m.endsAt || m.scheduledAt).getTime() > now, canJoin: !!(m.join && m.join.isOpen && m.isParticipant), opensAt: m.join && m.join.opensAt, canManage: !!m.canManage,
+      upcoming: (m.status === 'SCHEDULED' || m.status === 'ONGOING') && new Date(m.endsAt || m.scheduledAt).getTime() > now, // QA 46: a meeting in progress keeps «انضمام»
+      isParticipant: !!m.isParticipant, canJoin: !!(m.join && m.join.isOpen && m.isParticipant), opensAt: m.join && m.join.opensAt, canManage: !!m.canManage,
       people: (m.participants || []).map((x) => remember(x.user) || x.userId).filter(Boolean),
       attendees: (m.participants || []).map((x) => ({ id: remember(x.user) || x.userId, came: x.attendance === 'ATTENDED' || !!x.joinedAt })).filter((x) => x.id), hasNotes: !!m.hasNotes, scheduledAt: m.scheduledAt }));
     return { p, files, feedback, meetings };
@@ -272,7 +273,15 @@
         : `<li class="sv-system">${T('لا توجد مرفقات لهذه المهمة.', 'This task has no attachments.')}</li>`;
       qsa('[data-sv-open-doc]', box).forEach((b) => b.addEventListener('click', () => window.TammhaDocs.openDocument(b.dataset.svOpenDoc, false).catch((e) => toast(Api.message(e), 'error'))));
       qsa('[data-sv-approve]', box).forEach((b) => b.addEventListener('click', () => {
-        act(b, async () => { review = await Api.post(`/tasks/${tid}/review/approve`, { attachmentId: b.dataset.svApprove }); files = await get(`/tasks/${tid}/attachments`); }, () => { drawReview(); toast(T('اعتُمد الملف وأُبلغ الفريق.', 'The file was approved and the team was told.')); });
+        // QA 46: one click: lock the buttons, show the result at once, refresh the lists behind
+        if (b.disabled) return;
+        const all = qsa('[data-sv-approve]', box); all.forEach((x) => { x.disabled = true; }); b.textContent = T('جارٍ الاعتماد…', 'Approving…');
+        (async () => {
+          try { review = await Api.post(`/tasks/${tid}/review/approve`, { attachmentId: b.dataset.svApprove }); files = await get(`/tasks/${tid}/attachments`); }
+          catch (er) { toast(Api.message(er), 'error'); all.forEach((x) => { x.disabled = false; }); b.textContent = T('اعتماد الملف', 'Approve the file'); return; }
+          drawReview(); toast(T('اعتُمد الملف وأُبلغ الفريق.', 'The file was approved and the team was told.'));
+          try { await load(); renderShell(); } catch (er) { /* refreshed on the next visit */ }
+        })();
       }));
     };
     Promise.all([get(`/tasks/${tid}/attachments`), get(`/tasks/${tid}/review`).catch(() => null)]).then(([r, rv]) => {
@@ -338,22 +347,37 @@
       } catch (e) { box.innerHTML = `<li><small class="sv-late">${esc(Api.message(e))}</small></li>`; }
     })();
     const form = qs('#svReviewForm') || document.createElement('form'); // no review section unless the file waits for review
-    let action = 'comment';
-    qsa('[data-review]', form).forEach((b) => b.addEventListener('click', () => { action = b.dataset.review; }));
-    form.addEventListener('submit', (e) => {
+    // QA 46: the note is optional for «اعتماد الملف» and «طلب تعديل» (required only for «إرسال ملاحظة فقط»);
+    // one click is enough: the whole form locks at once, the result shows right away, the data reloads behind.
+    form.addEventListener('submit', async (e) => {
       e.preventDefault();
+      if (form.dataset.busy) return;
+      const btn = e.submitter || form.querySelector('[type="submit"]');
+      const action = (btn && btn.dataset.review) || 'comment';
       const ta = qs('#svReviewNote'), err = form.querySelector('.field-error');
       const text = ta.value.trim();
-      const needsText = action !== 'APPROVED';
-      const bad = needsText && !text;
+      const bad = action === 'comment' && !text;
       ta.classList.toggle('is-invalid', bad); err.hidden = !bad;
-      if (bad) { err.textContent = action === 'CHANGES_REQUESTED' ? T('اكتب ما المطلوب تعديله', 'Explain what needs to change') : T('اكتب الملاحظة أولًا', 'Write the comment first'); ta.focus(); return; }
-      const btn = e.submitter || form.querySelector('[type="submit"]');
-      act(btn, () => addFeedback({ file: f.id, text, status: action === 'comment' ? undefined : action }), () => {
-        toast(action === 'APPROVED' ? T('اعتُمد الملف وأُبلغ الفريق.', 'File approved and the team was notified.') : action === 'CHANGES_REQUESTED' ? T('طُلب التعديل وأُبلغ الفريق.', 'Changes requested and the team was notified.') : T('أُرسلت الملاحظة.', 'Comment sent.'));
-        openFile(id, onChange);
-        onChange && onChange();
-      });
+      if (bad) { err.textContent = T('اكتب الملاحظة أولًا', 'Write the comment first'); ta.focus(); return; }
+      form.dataset.busy = '1';
+      const controls = qsa('button, textarea', form); controls.forEach((c) => { c.disabled = true; });
+      const label = btn ? btn.textContent : '';
+      if (btn) { btn.classList.add('is-busy'); btn.textContent = action === 'APPROVED' ? T('جارٍ الاعتماد…', 'Approving…') : action === 'CHANGES_REQUESTED' ? T('جارٍ الإرسال…', 'Sending…') : T('جارٍ الإرسال…', 'Sending…'); }
+      try {
+        await addFeedback({ file: f.id, text, status: action === 'comment' ? undefined : action });
+      } catch (er) {
+        // the decision was already saved (e.g. a second click from another tab): show the file as it is now
+        if (er && er.code === 'SUBMISSION_STATUS_UNCHANGED') { toast(T('هذا القرار محفوظ مسبقًا.', 'This decision is already saved.')); }
+        else {
+          toast(Api.message(er), 'error');
+          controls.forEach((c) => { c.disabled = false; }); if (btn) { btn.classList.remove('is-busy'); btn.textContent = label; } delete form.dataset.busy; return;
+        }
+      }
+      toast(action === 'APPROVED' ? T('اعتُمد الملف وأُبلغ الفريق.', 'File approved and the team was notified.') : action === 'CHANGES_REQUESTED' ? T('طُلب التعديل وأُبلغ الفريق.', 'Changes requested and the team was notified.') : T('أُرسلت الملاحظة.', 'Comment sent.'), 'success');
+      if (action !== 'comment') { f.status = action; const pill = qs('.sv-file-head .sv-review'); if (pill) pill.outerHTML = reviewPill(f, true); qs('#svReviewForm')?.closest('section')?.remove(); }
+      else { ta.value = ''; }
+      try { await load(); } catch (er) { /* the list refreshes on the next visit */ }
+      renderShell(); openFile(id, onChange); onChange && onChange();
     });
   }
 
@@ -731,8 +755,8 @@
         const p = project(m.project) || { name: '', members: [], leader: null };
         const team = (m.people || []).length >= p.members.length + 1;
         const manage = m.canManage ? `<button aria-label="${T('تعديل', 'Edit')}" class="sv-icon-btn" data-edit-meeting="${esc(m.id)}" title="${T('تعديل', 'Edit')}" type="button"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16v4Z"></path></svg></button><button aria-label="${T('إلغاء الاجتماع', 'Cancel meeting')}" class="sv-icon-btn sv-icon-btn--danger" data-cancel-meeting="${esc(m.id)}" title="${T('إلغاء الاجتماع', 'Cancel meeting')}" type="button"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"></path></svg></button>` : '';
-        const join = m.canJoin ? `<a class="meeting-action-button meeting-action-button--join" href="meeting-prejoin.html?id=${encodeURIComponent(m.id)}">${T('انضمام', 'Join')}</a>` : `<span class="app-chip app-chip--muted sv-meeting-opens" title="${T('يُفتح الانضمام قبل الموعد بنصف ساعة', 'Joining opens half an hour before the start')}">${m.opensAt ? T(`يُفتح ${UI.fmtTime(m.opensAt)}`, `Opens ${UI.fmtTime(m.opensAt)}`) : T('مجدول', 'Scheduled')}</span>`;
-        const action = m.status === 'CANCELLED' ? `<span class="sv-meeting-state sv-meeting-state--cancelled">${T('ملغي', 'Cancelled')}</span>`
+        const join = m.canJoin ? `<a class="meeting-action-button meeting-action-button--join" href="meeting-prejoin.html?id=${encodeURIComponent(m.id)}">${T('انضمام', 'Join')}</a>` : !m.isParticipant ? `<span class="sv-meeting-opens">${T('غير مدعو', 'Not invited')}</span>` : `<span class="app-chip app-chip--muted sv-meeting-opens" title="${T('يُفتح الانضمام قبل الموعد بنصف ساعة', 'Joining opens half an hour before the start')}">${m.opensAt ? T(`يُفتح ${UI.fmtTime(m.opensAt)}`, `Opens ${UI.fmtTime(m.opensAt)}`) : T('مجدول', 'Scheduled')}</span>`;
+        const action = m.status === 'CANCELLED' ? `<span class="meeting-cancelled-text">${T('الاجتماع ملغي', 'Meeting cancelled')}</span>`
           : m.upcoming ? `${join}${manage}`
           : `<button class="meeting-action-button meeting-action-button--notes" data-notes="${esc(m.id)}" type="button">${T('عرض الملاحظات', 'View notes')}</button>`;
         return `<article class="meeting-list-card meeting-list-card--table${m.status === 'CANCELLED' ? ' is-cancelled' : ''}" role="row"><div class="meeting-list-card__kind" role="cell"><span class="meeting-kind-line"></span><span class="meeting-kind-icon" title="${team ? T('اجتماع الفريق', 'Team meeting') : T('اجتماع مرئي', 'Video meeting')}">${team ? KIND_TEAM : KIND_VIDEO}</span></div><div class="meeting-list-card__name" role="cell">${esc(L(m.title))}${m.agenda ? `<small>${esc(m.agenda)}</small>` : ''}</div><div class="meeting-list-card__supervisor" role="cell">${esc(L(p.name))}</div><div class="meeting-list-card__date" role="cell">${fmtDate(m.date)}</div><div class="meeting-list-card__time" role="cell">${fmtTime(m.time)} - ${fmtTime(addMinutes(m.time, m.duration))}</div><div class="meeting-list-card__action" role="cell">${action}</div></article>`;
@@ -980,8 +1004,40 @@
     // Real answers from POST /ai-support/requests (PROJECT_QUESTION), built by the server from the
     // project records and the handbook. Supervisor answers never carry task suggestions, and nothing
     // here creates, assigns or changes anything: the answer is advice only.
+    // QA 47: replies that are not an answer get their own card (out of scope / no info / missing data)
+    const NOTE_ICONS = {
+      OUT_OF_SCOPE: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M5.6 5.6l12.8 12.8"/></svg>',
+      NO_INFO: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6v.6M12 17h.01"/></svg>',
+      INSUFFICIENT_DATA: '<svg viewBox="0 0 24 24"><path d="M12 3 2 20h20L12 3Z"/><path d="M12 10v4M12 17h.01"/></svg>'
+    };
+    // what is missing, from the project records themselves (the model's list is the fallback)
+    const gapsOf = (pid) => {
+      const p = project(pid); if (!p) return [];
+      const out = [];
+      if (!p.desc || String(L(p.desc)).trim().length < 30) out.push(T('نبذة واضحة عن فكرة المشروع', 'A clear overview of the project idea'));
+      if (!(p.goals || []).length) out.push(T('أهداف المشروع', 'The project objectives'));
+      if (!(p.stages || []).length) out.push(T('مراحل المشروع', 'The project stages'));
+      if (!(p.tasks || []).length) out.push(T('مهام مسجّلة', 'Recorded tasks'));
+      return out;
+    };
+    const noteCard = (g, pid) => {
+      const type = g.replyType;
+      if (type === 'OUT_OF_SCOPE') {
+        return `<div class="ai-note ai-note--out"><span class="ai-note__icon">${NOTE_ICONS.OUT_OF_SCOPE}</span><div><b>${T('هذا السؤال خارج نطاق المساعد', 'This question is outside what the assistant covers')}</b><p>${T('أساعدك فقط فيما يخص المشاريع التي تشرف عليها: ملخص المشروع، وسير المراحل والمهام، والتوافق مع الدليل.', 'I can only help with the projects you supervise: the project summary, how the stages and tasks are going, and how it fits the handbook.')}</p><div class="ai-note__chips">${PROMPTS.filter(([k]) => k !== 'progress').map(([k, t]) => `<button class="ai-note__chip" data-ai-again="${k}" type="button">${esc(L(t))}</button>`).join('')}</div></div></div>`;
+      }
+      if (type === 'NO_INFO') {
+        return `<div class="ai-note ai-note--unknown"><span class="ai-note__icon">${NOTE_ICONS.NO_INFO}</span><div><b>${T('لا تتوفر لدي معلومات عن هذا', 'I have no information about this')}</b><p>${T('إجابتي مبنية على بيانات المشروع ودليل الجامعة فقط، ولا يوجد فيهما ما يجيب عن سؤالك. يمكنك سؤالي عن المشروع أو عن متطلبات الدليل.', 'My answers come only from the project data and the university handbook, and neither holds the answer to this. You can ask me about the project or the handbook requirements.')}</p></div></div>`;
+      }
+      if (type === 'INSUFFICIENT_DATA') {
+        const gaps = gapsOf(pid); const items = gaps.length ? gaps : (g.missingInfo || []);
+        return `<div class="ai-note ai-note--missing"><span class="ai-note__icon">${NOTE_ICONS.INSUFFICIENT_DATA}</span><div><b>${T('البيانات غير كافية للإجابة', 'Not enough project data to answer')}</b><p>${T('لا تكفي المعلومات المسجّلة حاليًا لتقديم إجابة دقيقة.', 'The information recorded so far is not enough for an accurate answer.')}${items.length ? ` ${T('ينقص المشروع:', 'The project is missing:')}` : ''}</p>${items.length ? `<ul>${items.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}<p>${T('سيتمكن المساعد من الإجابة بعد أن يضيف الفريق هذه البيانات.', 'The assistant can answer once the team adds this data.')}</p></div></div>`;
+      }
+      return '';
+    };
     const render = (r) => {
       const g = r.guidance || {};
+      const note = noteCard(g, sel.value);
+      if (note) return note;
       const list = (arr, fn) => (arr && arr.length ? `<ul>${arr.map((x) => `<li>${fn(x)}</li>`).join('')}</ul>` : '');
       let html = '';
       // a summary only: the answer (and its short summary); no recommendations or meeting points
@@ -1001,7 +1057,7 @@
         const r = await Api.post('/ai-support/requests', { projectId: sel.value, kind: 'PROJECT_QUESTION', question: question || text, language: lang }, { timeout: Math.max(Api.aiTimeout || 0, 150000) });
         typing.remove();
         if (r.status && r.status !== 'COMPLETED') say('ai', `<p class="sv-late">${esc(Api.message({ code: r.errorCode || 'AI_PROVIDER_UNAVAILABLE' }))}</p>`);
-        else say('ai', render(r).replace('<p class="sv-muted"><small>', `${withFacts ? factsBlock(sel.value) : ''}<p class="sv-muted"><small>`));
+        else say('ai', render(r).replace('<p class="sv-muted"><small>', `${withFacts && !(r.guidance && r.guidance.replyType && r.guidance.replyType !== 'ANSWER') ? factsBlock(sel.value) : ''}<p class="sv-muted"><small>`));
       } catch (e) {
         typing.remove(); say('ai', `<p class="sv-late">${esc(Api.message(e))}</p>`);
       } finally { busy = false; if (send) send.disabled = false; }
@@ -1011,6 +1067,11 @@
       // QA 42: before a project is chosen, the assistant greets the supervisor in its own message
       if (!sel.value) { lock(true); thread.innerHTML = ''; say('ai', `<p>${T('مرحبًا بك، أنا المساعد الذكي في منصة تممها. أساعدك في متابعة المشاريع التي تشرف عليها، من خلال تلخيص المشروع، ومتابعة سير المراحل والمهام، وقياس مدى توافق المشروع مع متطلبات الدليل.', 'Welcome, I am the smart assistant of the Tammha platform. I help you follow the projects you supervise: a summary of the project, how its stages and tasks are going, and how well it meets the handbook requirements.')}</p><p>${T('للبدء، يُرجى اختيار المشروع من القائمة الجانبية.', 'To begin, please choose the project from the side list.')}</p>`); return; }
       lock(false); thread.innerHTML = ''; say('ai', (() => { const n = esc(L(project(sel.value).name)); const me = esc(UI.personName(S.user || {})); return `<p>${T(`أهلًا ${me}، أنا المساعد الذكي في تممها.<br>أنت الآن في مشروع «${n}».<br>أقدر ألخّص لك المشروع، وأوضح أين وصل الفريق، والمهام المكتملة والمتبقية والمتأخرة، ومدى تغطية المشروع لمتطلبات الدليل. اختر سؤالًا جاهزًا أو اكتب سؤالك.`, `Hello ${me}, I am the Tammha smart assistant.<br>You are now in the project "${n}".<br>I can summarise the project, show where the team is, the completed, remaining and overdue tasks, and how well the project covers the handbook requirements. Choose a suggested question or type your own.`)}</p>`; })()); };
+    thread.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-ai-again]'); if (!b || busy) return;
+      const pr = PROMPTS.find(([k]) => k === b.dataset.aiAgain);
+      if (pr) ask(L(pr[1]), pr[2] ? L(pr[2]) : '', pr[0] !== 'handbook');
+    });
     qsa('[data-ai]').forEach((b) => b.addEventListener('click', () => {
       const pr = PROMPTS.find(([k]) => k === b.dataset.ai);
       ask(b.textContent, pr && pr[2] ? L(pr[2]) : '', b.dataset.ai !== 'handbook');

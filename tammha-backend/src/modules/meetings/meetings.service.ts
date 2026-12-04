@@ -271,7 +271,16 @@ export class MeetingsService {
    */
   async end(user: AuthUser, meetingId: string): Promise<MeetingViewDto> {
     const current = await this.load(meetingId);
-    await this.assertCanManage(user, current);
+    await this.access.assertCanViewProject(user, current.projectId);
+    // QA 46: only the organiser (who created the meeting) can end it for everyone
+    if (current.createdById !== user.id) {
+      throw new ForbiddenException(
+        err(
+          'MEETING_END_ORGANIZER_ONLY',
+          'Only the organiser can end this meeting',
+        ),
+      );
+    }
     if (current.cancelledAt || current.status === MeetingStatus.CANCELLED) {
       throw cancelledError();
     }
@@ -627,6 +636,7 @@ export class MeetingsService {
         joinedAt: a.joinedAt,
       })),
       isParticipant: meeting.attendees.some((a) => a.userId === user.id),
+      isOrganizer: meeting.createdById === user.id,
       canManage:
         canManage ??
         (meeting.createdById === user.id || user.role === UserRole.SUPERVISOR),

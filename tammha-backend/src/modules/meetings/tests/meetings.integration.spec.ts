@@ -905,7 +905,7 @@ describe('Meetings + LiveKit (integration, fake LiveKit credentials)', () => {
 
   // ------------------------------------------------------------------------
   describe('End for everyone (QA review 2)', () => {
-    it('only the organiser or supervisor ends it; then nobody can join', async () => {
+    it('only the organiser ends it (QA 46); then nobody can join', async () => {
       const m = await schedule('alice', {
         title: 'End me',
         scheduledAt: inMinutes(2),
@@ -939,8 +939,15 @@ describe('Meetings + LiveKit (integration, fake LiveKit credentials)', () => {
       await w
         .http()
         .post(`${API}/meetings/${id}/end`)
-        .set(w.as('supA'))
+        .set(w.as('alice'))
         .expect(200);
+      // QA 46: only the organiser ends it, not the supervisor of the project
+      const bySupervisor = await w
+        .http()
+        .post(`${API}/meetings/${id}/end`)
+        .set(w.as('supA'))
+        .expect(403);
+      expect(bySupervisor.body.code).toBe('MEETING_END_ORGANIZER_ONLY');
     });
   });
 });

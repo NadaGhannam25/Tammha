@@ -32,7 +32,7 @@
   // every student of the team selects or uploads the handbook and applies suggested tasks
   const isLeader = () => !!(w?.viewer?.canManage ?? w?.viewer?.isLeader);
   const uName = (u) => (u ? (lang === 'en' ? u.name.en : u.name.ar) : '');
-  const pageChips = (pages) => (pages || []).map((p) => `<span class="hb-page">${esc(T(`ص ${p}`, `p. ${p}`))}</span>`).join('');
+  const pageChips = (pages) => (pages || []).map((p) => `<span class="hb-page" dir="${T('rtl', 'ltr')}">${esc(T(`ص ${p}`, `p. ${p}`))}</span>`).join(''); // QA 46: «ص 10» reads right to left
   function toast(text) { UI.toast(text, 'success'); }
 
   /** the handbook the AI uses now, or null */

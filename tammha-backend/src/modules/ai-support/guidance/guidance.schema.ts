@@ -7,6 +7,13 @@ import type { HandbookExcerpt } from '../handbook/handbook-retrieval';
  */
 export const PRIORITIES = ['HIGH', 'MEDIUM', 'LOW'] as const;
 export const CONFIDENCE = ['LOW', 'MEDIUM', 'HIGH'] as const;
+/** QA 47: what kind of reply this is (the page shows each kind in its own card) */
+export const REPLY_TYPES = [
+  'ANSWER',
+  'OUT_OF_SCOPE',
+  'NO_INFO',
+  'INSUFFICIENT_DATA',
+] as const;
 
 const S = (description: string) => ({ type: 'STRING', description });
 
@@ -85,6 +92,22 @@ export const GUIDANCE_RESPONSE_SCHEMA = {
     },
     risks: { type: 'ARRAY', items: S('A risk or common mistake to avoid') },
     confidence: { type: 'STRING', enum: [...CONFIDENCE] },
+    replyType: {
+      type: 'STRING',
+      enum: [...REPLY_TYPES],
+      description:
+        'ANSWER normally; OUT_OF_SCOPE when the question is not about this graduation project, ' +
+        'its team, its handbook or graduation-project work; NO_INFO when it is about the project ' +
+        'but neither <project_context> nor the handbook excerpts hold the answer; INSUFFICIENT_DATA ' +
+        'when the project data is too thin (e.g. no clear overview, objectives, milestones or tasks) ' +
+        'to answer it well',
+    },
+    missingInfo: {
+      type: 'ARRAY',
+      items: S(
+        'For INSUFFICIENT_DATA only: a piece of project data that is missing',
+      ),
+    },
   },
   required: [
     'summary',
@@ -96,6 +119,8 @@ export const GUIDANCE_RESPONSE_SCHEMA = {
     'handbookReferences',
     'risks',
     'confidence',
+    'replyType',
+    'missingInfo',
   ],
 } as const;
 
@@ -137,6 +162,10 @@ export interface Guidance {
   handbookReferences: GuidanceHandbookReference[];
   risks: string[];
   confidence: (typeof CONFIDENCE)[number];
+  /** QA 47: ANSWER, OUT_OF_SCOPE, NO_INFO or INSUFFICIENT_DATA */
+  replyType: (typeof REPLY_TYPES)[number];
+  /** QA 47: what project data is missing (INSUFFICIENT_DATA only) */
+  missingInfo: string[];
 }
 
 export class InvalidGuidanceError extends Error {
@@ -259,6 +288,13 @@ export function parseGuidance(
       .map((s) => text(s, LIMITS.step))
       .filter(Boolean),
     confidence: oneOf(d.confidence, CONFIDENCE, 'MEDIUM'),
+    replyType: oneOf(d.replyType, REPLY_TYPES, 'ANSWER'),
+    missingInfo:
+      oneOf(d.replyType, REPLY_TYPES, 'ANSWER') === 'INSUFFICIENT_DATA'
+        ? list(d.missingInfo, 6)
+            .map((s) => text(s, LIMITS.step))
+            .filter(Boolean)
+        : [],
   };
 }
 

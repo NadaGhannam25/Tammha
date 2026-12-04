@@ -226,6 +226,10 @@ export class MeetingViewDto {
   isParticipant!: boolean;
   @ApiProperty({ description: 'The current user may edit or cancel it' })
   canManage!: boolean;
+  @ApiProperty({
+    description: 'The user created the meeting (only they can end it)',
+  })
+  isOrganizer!: boolean;
   @ApiProperty({ type: MeetingJoinWindowDto }) join!: MeetingJoinWindowDto;
   @ApiProperty({ description: 'Notes were written (GET /meetings/:id/notes)' })
   hasNotes!: boolean;

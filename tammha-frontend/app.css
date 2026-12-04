@@ -1738,3 +1738,25 @@ html body .lang-toggle.lang-toggle--short{min-width:46px;height:36px;padding:0 1
 .ov-sup__pending{color:#b26a00!important}
 .ov-sup__cancel{margin-inline-start:auto;padding:7px 16px;border:1px solid #dfe7eb;border-radius:9px;background:#fff;color:#4f6876;font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 .ov-sup__cancel:hover{border-color:#f1c2bd;color:#c4314b}
+/* ===== QA review 46 ===== */
+/* cancelled meeting: grey text «الاجتماع ملغي», no background */
+.meeting-cancelled-text{display:inline-block;color:#8a9aa4;font-size:12.5px;font-weight:600;white-space:nowrap;background:none;border:0;padding:0}
+/* task attachments: one button «+ إضافة مرفق من جهازك» (grey, dashed); project files list only when there are files */
+.task-attach__one{display:flex;align-items:center;justify-content:center}
+.task-attach__one:hover{border-color:#0a6fdc;color:#0a6fdc}
+/* guide summary: page references separated by one straight grey line | (no curved corners) */
+.hb-card li .hb-page{border-radius:0!important;line-height:1.2}
+.hb-card li .hb-page+.hb-page{border-inline-start:1.5px solid #c9d3da!important}
+/* ===== QA review 47 ===== */
+/* assistant replies that are not an answer: out of scope / no information / not enough project data (icons without a circle) */
+.ai-note{display:flex;gap:12px;align-items:flex-start}
+.ai-note__icon{width:24px;height:24px;margin-top:1px;flex:none;display:grid;place-items:center;color:#5d7584}
+.ai-note__icon svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.ai-note b{display:block;font-size:14px;margin-bottom:4px;color:#173a4d}
+.ai-note p{margin:0 0 8px;font-size:13.5px;line-height:1.8;color:#3d5868}
+.ai-note ul{margin:4px 0 8px;padding-inline-start:18px;font-size:13px;line-height:1.9;color:#3d5868}
+.ai-note--missing .ai-note__icon{color:#b26a00}
+.ai-note--missing b{color:#8a5300}
+.ai-note__chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+.ai-note__chip{border:1px solid #b9dcec;color:#0b6e99;border-radius:999px;padding:4px 12px;font:inherit;font-size:12px;font-weight:700;background:#fff;cursor:pointer}
+.ai-note__chip:hover{background:#eef8fc}

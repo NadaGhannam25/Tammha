@@ -297,7 +297,8 @@
     try {
       meeting = await Api.get(`/meetings/${encodeURIComponent(id)}`);
       $('roomTitle').textContent = meeting.title; document.title = meeting.title;
-      $('endMeeting').hidden = !meeting.canManage; $('leaveMore').hidden = !meeting.canManage; $('leaveSplit').classList.toggle('has-menu', !!meeting.canManage);
+      const organiser = meeting.isOrganizer ?? (meeting.createdBy && meeting.createdBy.id === (S.user && S.user.id)); // QA 46: only the organiser can end the meeting
+      $('endMeeting').hidden = !organiser; $('leaveMore').hidden = !organiser; $('leaveSplit').classList.toggle('has-menu', !!organiser);
     } catch (e) { fail(OPEN_FAILED()); return; }
     connect();
   });

@@ -11,7 +11,11 @@ import {
 import { PageMetaDto, PaginationDto } from '@common/dtos/pagination.dto';
 import { Trim } from '@common/utils/trim.transform';
 import { ACTIVE_AI_KINDS } from '../features/ai-features';
-import { CONFIDENCE, PRIORITIES } from '../guidance/guidance.schema';
+import {
+  CONFIDENCE,
+  PRIORITIES,
+  REPLY_TYPES,
+} from '../guidance/guidance.schema';
 
 export const AI_LANGUAGES = ['auto', 'en', 'ar'] as const;
 
@@ -152,6 +156,18 @@ export class GuidanceDto {
   handbookReferences!: HandbookReferenceDto[];
   @ApiProperty({ type: [String] }) risks!: string[];
   @ApiProperty({ enum: CONFIDENCE }) confidence!: string;
+  @ApiProperty({
+    enum: REPLY_TYPES,
+    description:
+      'ANSWER, OUT_OF_SCOPE (not about the project), NO_INFO (no data for it) ' +
+      'or INSUFFICIENT_DATA (QA 47)',
+  })
+  replyType!: string;
+  @ApiProperty({
+    type: [String],
+    description: 'Missing project data (INSUFFICIENT_DATA)',
+  })
+  missingInfo!: string[];
 }
 export class AiHandbookUsageDto {
   @ApiProperty() used!: boolean;

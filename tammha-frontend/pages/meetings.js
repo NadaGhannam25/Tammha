@@ -23,7 +23,7 @@
   const join = (notes, improvements) => (improvements ? `${notes}\n\n${MARK}\n${improvements}` : notes);
 
   function action(m) {
-    if (m.status === 'CANCELLED') return `<span class="app-chip app-chip--muted">${esc(T('ملغى', 'Cancelled'))}</span>`;
+    if (m.status === 'CANCELLED') return `<span class="meeting-cancelled-text">${esc(T('الاجتماع ملغي', 'Meeting cancelled'))}</span>`;
     if (isPast(m)) return `<button class="meeting-action-button meeting-action-button--notes" data-notes="${esc(m.id)}" type="button">${esc(T('التفاصيل', 'Details'))}</button>`;
     // organiser / supervisor: edit (pencil) and cancel (x), square buttons like the supervisor's
     const cancel = m.canManage ? `<span class="meeting-row-tools"><button class="meeting-icon-btn" data-edit="${esc(m.id)}" type="button" title="${esc(T('تعديل الاجتماع', 'Edit meeting'))}" aria-label="${esc(T('تعديل الاجتماع', 'Edit meeting'))}"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16v4Z"></path></svg></button><button class="meeting-icon-btn meeting-icon-btn--danger" data-cancel="${esc(m.id)}" type="button" title="${esc(T('إلغاء الاجتماع', 'Cancel meeting'))}" aria-label="${esc(T('إلغاء الاجتماع', 'Cancel meeting'))}"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"></path></svg></button></span>` : '';

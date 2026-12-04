@@ -7,17 +7,17 @@
 <meta content="width=device-width, initial-scale=1.0" name="viewport"/>
 <meta content="مهام المشروع في منصة تممها" name="description"/>
 <title data-en="Tasks">المهام</title><link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32.png"/><link rel="icon" type="image/png" sizes="192x192" href="assets/favicon-192.png"/><link rel="apple-touch-icon" href="assets/apple-touch-icon.png"/>
-<link href="style.css?v=qa45" rel="stylesheet"/>
-<link href="ltr.css?v=qa45" rel="stylesheet"/>
-<link href="loader.css?v=qa45" rel="stylesheet"/>
-<script src="i18n-en.js?v=qa45"></script>
-<script src="i18n.js?v=qa45"></script>
-<script src="loader.js?v=qa45"></script>
-<script src="config.js?v=qa45"></script>
-<script src="api.js?v=qa45"></script>
-<script src="session.js?v=qa45"></script>
-<script src="domain.js?v=qa45"></script>
-<link href="app.css?v=qa45" rel="stylesheet"/>
+<link href="style.css?v=qa47" rel="stylesheet"/>
+<link href="ltr.css?v=qa47" rel="stylesheet"/>
+<link href="loader.css?v=qa47" rel="stylesheet"/>
+<script src="i18n-en.js?v=qa47"></script>
+<script src="i18n.js?v=qa47"></script>
+<script src="loader.js?v=qa47"></script>
+<script src="config.js?v=qa47"></script>
+<script src="api.js?v=qa47"></script>
+<script src="session.js?v=qa47"></script>
+<script src="domain.js?v=qa47"></script>
+<link href="app.css?v=qa47" rel="stylesheet"/>
 </head>
 <body class="tasks-page" data-app-role="STUDENT">
 <div class="app-shell">
@@ -162,10 +162,9 @@
 </section>
 <section class="task-drawer__block" id="taskDrawerFilesBlock"><h3>المرفقات</h3><ul class="task-drawer__files" id="taskDrawerFiles"></ul>
 <div class="task-attach" hidden id="taskAttachBox">
-<button class="task-attach__add" id="taskAttachToggle" type="button">+ إضافة مرفق</button>
+<label class="task-attach__add task-attach__one"><input hidden id="taskAttachFile" multiple type="file"/><span data-en="+ Add an attachment from your device">+ إضافة مرفق من جهازك</span></label>
 <div class="task-attach__picker" hidden id="taskAttachPicker">
 <select aria-label="ملف من ملفات المشروع" id="taskAttachSelect"></select>
-<label class="task-attach__upload"><input hidden id="taskAttachFile" multiple type="file"/><span>رفع ملف من جهازك</span></label>
 </div>
 </div>
 <div class="task-review-req" hidden id="taskReviewReq"><label for="taskReviewNote"><span data-en="Message to the supervisor">رسالة للمشرف</span><span class="req-star" aria-hidden="true">*</span></label><textarea id="taskReviewNote" maxlength="2000" rows="3" placeholder="مثال: رفعنا نسختين من الملف، نأمل مراجعتهما وإفادتنا بالأنسب." data-en-placeholder="e.g. We uploaded two versions; please tell us which one fits better."></textarea><small class="field-error" hidden id="taskReviewNoteError" data-en="Write a message to the supervisor">اكتب رسالة للمشرف</small><button class="task-review-btn" id="taskReviewSend" type="button" data-en="Ask the supervisor to review">طلب مراجعة من المشرف</button></div>
@@ -202,7 +201,7 @@
 <footer class="footer projects-footer">جميع الحقوق محفوظة لتممها ©2026</footer>
 </main>
 </div>
-<script src="tasks.js?v=qa45"></script>
-<script src="script.js?v=qa45"></script>
+<script src="tasks.js?v=qa47"></script>
+<script src="script.js?v=qa47"></script>
 </body>
 </html>

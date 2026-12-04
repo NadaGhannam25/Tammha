@@ -314,6 +314,8 @@ export class HandbookSummaryService {
         handbookReferences: [],
         risks: [],
         confidence: 'MEDIUM',
+        replyType: 'ANSWER',
+        missingInfo: [],
       };
       await this.complete(record.id, target, started, output, {
         type: 'HANDBOOK_TASKS',
