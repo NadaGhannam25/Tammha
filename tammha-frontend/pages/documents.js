@@ -12,7 +12,7 @@
   const Api = window.TammhaApi; const UI = window.TammhaUI; const D = window.TammhaDomain;
   const { T, L, esc } = UI;
   const ext = (name) => (String(name || '').split('.').pop() || '').toLowerCase();
-  const ICONS = { pdf: 'file-pdf', xlsx: 'file-excel', xls: 'file-excel', csv: 'file-excel', ppt: 'file-powerpoint', pptx: 'file-powerpoint', one: 'file-onenote' };
+  const ICONS = { pdf: 'file-pdf', xlsx: 'file-excel', xls: 'file-excel', csv: 'file-excel', ppt: 'file-powerpoint', pptx: 'file-powerpoint', one: 'file-onenote', png: 'file-image', jpg: 'file-image', jpeg: 'file-image' };
   const TYPES = { pdf: 'PDF', xlsx: 'Excel', xls: 'Excel', csv: 'Excel', ppt: 'PowerPoint', pptx: 'PowerPoint', one: 'OneNote', txt: 'TXT', doc: 'Word', docx: 'Word', zip: 'ZIP', png: 'PNG', jpg: 'JPG', jpeg: 'JPG' };
   const icon = (name) => `assets/${ICONS[ext(name)] || 'file-txt'}.png`;
   const type = (name) => TYPES[ext(name)] || (ext(name) ? ext(name).toUpperCase() : T('ملف', 'File'));

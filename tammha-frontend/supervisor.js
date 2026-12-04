@@ -154,7 +154,8 @@
   const SCOPE = D.FEEDBACK_TARGETS;
   // Review tabs on the reviews page group the document statuses.
   const REVIEW_TAB = { pending: D.WAITING_REVIEW, changes: ['CHANGES_REQUESTED', 'REJECTED'], approved: ['APPROVED'] };
-  const inReviewTab = (f, k) => k === 'all' || (REVIEW_TAB[k] || []).includes(f.status);
+  // QA 43: the reviews page lists only the files sent for review (not the ones kept for the team)
+  const inReviewTab = (f, k) => (k === 'all' ? f.status !== 'UPLOADED' : (REVIEW_TAB[k] || []).includes(f.status));
 
   const pill = (cls, text) => `<span class="task-status task-status--${cls}">${esc(text)}</span>`;
   // QA 42: a file kept for the team only (not sent for review) shows "—"
@@ -321,11 +322,11 @@
       <section class="task-drawer__block"><h3>${T('الملاحظات', 'Feedback')}</h3>
         ${notes.length ? `<ul class="task-drawer__comments">${notes.map((n) => `<li><b>${esc(person(n.by))} · ${fmtDate(n.date)}${n.status && REVIEW[n.status] ? ` · ${esc(L(REVIEW[n.status].label))}` : ''}</b>${n.text ? `<p>${esc(n.text)}</p>` : ''}</li>`).join('')}</ul>` : `<p class="sv-muted">${T('لا توجد ملاحظات على هذا الملف بعد.', 'No feedback on this file yet.')}</p>`}
       </section>
-      <section class="task-drawer__block"><h3>${T('مراجعتك', 'Your review')}</h3>
+      ${D.WAITING_REVIEW.includes(f.status) ? `<section class="task-drawer__block"><h3>${T('مراجعتك', 'Your review')}</h3>
         <form class="sv-inline-form" id="svReviewForm"><label class="visually-hidden" for="svReviewNote">${T('ملاحظة', 'Comment')}</label><textarea id="svReviewNote" placeholder="${T('اكتب ملاحظتك على الملف…', 'Write your comment on the file…')}" rows="3"></textarea><small class="field-error" hidden>${T('اكتب ما المطلوب تعديله', 'Explain what needs to change')}</small>
           <div class="sv-review-actions"><button class="sv-btn sv-btn--approve" data-review="APPROVED" type="submit">${T('اعتماد الملف', 'Approve file')}</button><button class="sv-btn sv-btn--ghost" data-review="CHANGES_REQUESTED" type="submit">${T('طلب تعديل', 'Request changes')}</button><button class="sv-btn sv-btn--text sv-btn--outline" data-review="comment" type="submit">${T('إرسال ملاحظة فقط', 'Comment only')}</button></div>
         </form>
-      </section>`);
+      </section>` : ''}`);
     qsa('[data-act]', drawer).forEach((b) => b.addEventListener('click', () => {
       window.TammhaDocs.openDocument(f.id, b.dataset.act === 'download').catch((e) => toast(Api.message(e), 'error'));
     }));
@@ -336,7 +337,7 @@
         box.innerHTML = vs.length ? vs.map((v, i) => `<li><div><strong>${T('النسخة', 'Version')} ${esc(v.version)}${i === 0 ? ` <em>${T('الحالية', 'current')}</em>` : ''}</strong><small>${fmtDate(dayOf(v.createdAt))} · <span dir="ltr">${esc(v.fileName || '')}</span></small></div>${v.downloadUrl || v.signedUrl ? `<a aria-label="${T('تنزيل النسخة', 'Download version')} ${esc(v.version)}" class="sv-icon-btn" href="${esc(v.downloadUrl || v.signedUrl)}" rel="noopener" target="_blank">${ICONS.download}</a>` : ''}</li>`).join('') : `<li><small>${T('لا توجد نسخ.', 'No versions.')}</small></li>`;
       } catch (e) { box.innerHTML = `<li><small class="sv-late">${esc(Api.message(e))}</small></li>`; }
     })();
-    const form = qs('#svReviewForm');
+    const form = qs('#svReviewForm') || document.createElement('form'); // no review section unless the file waits for review
     let action = 'comment';
     qsa('[data-review]', form).forEach((b) => b.addEventListener('click', () => { action = b.dataset.review; }));
     form.addEventListener('submit', (e) => {
@@ -479,7 +480,7 @@
     qs('#svDashProjects').innerHTML = active.length ? active.slice(0, 2).map((p) => projectCard(p, true)).join('') : empty(T('لا توجد مشاريع نشطة', 'No active projects'), T('عند قبول طلب إشراف سيظهر المشروع هنا.', 'Accepted supervision requests appear here.'));
 
     const files = pendingFiles();
-    qs('#svDashReviews').innerHTML = files.length ? `<ul class="sv-list">${files.map((f) => `<li><button class="sv-list__row" data-file="${esc(f.id)}" type="button">${fileIcon(f)}<span class="sv-list__main"><strong>${esc(L(f.name))}</strong><small>${esc(L(project(f.project).name))} · ${esc(person(f.by))} · ${relDay(f.date)}</small></span><span class="sv-list__go">${T('مراجعة', 'Review')}${ICONS.arrow}</span></button></li>`).join('')}</ul>` : empty(T('لا توجد ملفات بانتظارك', 'Nothing waiting for review'), T('تظهر هنا الملفات التي يرفعها الطلاب لمراجعتك.', 'Files the students upload for your review appear here.'));
+    qs('#svDashReviews').innerHTML = files.length ? `<ul class="sv-list">${files.map((f) => `<li><button class="sv-list__row" data-file="${esc(f.id)}" type="button">${fileIcon(f)}<span class="sv-list__main"><strong>${esc(L(f.name))}</strong><small>${esc(L(project(f.project).name))} · ${esc(person(f.by))} · ${relDay(f.date)}</small></span><span class="sv-list__go">${T('فتح', 'Open')}${ICONS.arrow}</span></button></li>`).join('')}</ul>` : empty(T('لا توجد ملفات بانتظارك', 'Nothing waiting for review'), T('تظهر هنا الملفات التي يرفعها الطلاب لمراجعتك.', 'Files the students upload for your review appear here.'));
     qsa('[data-file]', qs('#svDashReviews')).forEach((b) => b.addEventListener('click', () => openFile(b.dataset.file, renderDashboard)));
 
     // Agenda: meetings, milestones and stage deadlines in the next weeks
@@ -692,7 +693,7 @@
   function fileTable(files, withProject) {
     return `<div class="sv-table" role="table" aria-label="${T('الملفات', 'Files')}">
       <div class="sv-row sv-row--head sv-row--files${withProject ? ' sv-row--files-p' : ''}" role="row"><span role="columnheader">${T('الملف', 'File')}</span>${withProject ? `<span role="columnheader">${T('المشروع', 'Project')}</span>` : ''}<span role="columnheader">${T('المسؤول', 'Responsible')}</span><span role="columnheader">${T('المرحلة', 'Stage')}</span><span role="columnheader">${T('التاريخ', 'Date')}</span><span role="columnheader">${T('حالة المراجعة', 'Review status')}</span><span role="columnheader"><span class="visually-hidden">${T('مراجعة', 'Review')}</span></span></div>
-      ${files.map((f) => `<div class="sv-row sv-row--files${withProject ? ' sv-row--files-p' : ''}" role="row"><span role="cell" class="sv-row__file">${fileIcon(f)}<strong>${esc(L(f.name))}</strong></span>${withProject ? `<span role="cell">${esc(L(project(f.project).name))}</span>` : ''}<span role="cell">${esc(person(f.by))}</span><span role="cell" class="sv-file-stage">${esc(f.stageName || '—')}</span><span role="cell">${fmtDate(f.date)}</span><span role="cell">${reviewPill(f)}</span><span role="cell"><button class="tasks-row__open" data-file="${esc(f.id)}" type="button">${D.WAITING_REVIEW.includes(f.status) ? T('مراجعة', 'Review') : T('عرض', 'View')}${ICONS.arrow}</button></span></div>`).join('')}
+      ${files.map((f) => `<div class="sv-row sv-row--files${withProject ? ' sv-row--files-p' : ''}" role="row"><span role="cell" class="sv-row__file">${fileIcon(f)}<strong>${esc(L(f.name))}</strong></span>${withProject ? `<span role="cell">${esc(L(project(f.project).name))}</span>` : ''}<span role="cell">${esc(person(f.by))}</span><span role="cell" class="sv-file-stage">${esc(f.stageName || '—')}</span><span role="cell">${fmtDate(f.date)}</span><span role="cell">${reviewPill(f)}</span><span role="cell"><button class="tasks-row__open" data-file="${esc(f.id)}" type="button">${T('فتح', 'Open')}${ICONS.arrow}</button></span></div>`).join('')}
     </div>`;
   }
 

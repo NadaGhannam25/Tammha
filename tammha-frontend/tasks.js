@@ -166,7 +166,7 @@
   }
   // ----- attachments: project files linked to the task; new ones are kept until "save" -----
   let projectDocs = null;
-  const fileIcon = (name) => `assets/${/\.pdf$/i.test(name || '') ? 'file-pdf' : 'file-txt'}.png`;
+  const fileIcon = (name) => (window.TammhaDocs ? window.TammhaDocs.icon(name || '') : `assets/${/\.pdf$/i.test(name || '') ? 'file-pdf' : /\.(png|jpe?g)$/i.test(name || '') ? 'file-image' : 'file-txt'}.png`);
   function drawFiles(task) {
     const list = $('taskDrawerFiles'); const edit = canEditTask(task);
     const rows = [
