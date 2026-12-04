@@ -186,7 +186,12 @@
       const pending = (reqs || []).find((r) => r.status === 'PENDING');
       const rejected = (reqs || []).filter((r) => r.status === 'REJECTED');
       const st = document.querySelector('#ovSupTile .ov-tile__value'); if (st && pending) st.textContent = T('بانتظار الرد', 'Awaiting reply');
-      let html = pending ? `<p>${esc(T('طلب إشراف بانتظار الرد من', 'Supervision request waiting for'))} <strong>${esc(UI.personName(pending.supervisor))}</strong> ${isLeader ? `<button class="app-btn app-btn--ghost" type="button" data-cancel-request="${esc(pending.id)}">${esc(T('إلغاء الطلب', 'Cancel the request'))}</button>` : ''}</p>` : `<p class="app-muted">${esc(T('لا يوجد مشرف للمشروع بعد.', 'The project has no supervisor yet.'))}</p>`;
+      // QA 45: a pending request shows like the supervisor box (columns), with the status in orange text
+      const ps = pending && (pending.supervisor || {});
+      let html = pending ? `<div class="ov-sup ov-sup--pending"><div class="ov-sup__col"><span class="ov-sup__label">${esc(T('المشرف المطلوب', 'Requested supervisor'))}</span><b>${esc(UI.personName(ps))}</b></div>
+        ${ps.email ? `<div class="ov-sup__col"><span class="ov-sup__label">${esc(T('البريد الإلكتروني', 'Email'))}</span><a dir="ltr" href="mailto:${esc(ps.email)}">${esc(ps.email)}</a></div>` : ''}
+        <div class="ov-sup__col"><span class="ov-sup__label">${esc(T('حالة الطلب', 'Request status'))}</span><b class="ov-sup__pending">${esc(T('بانتظار الرد', 'Awaiting reply'))}</b></div>
+        ${isLeader ? `<button class="ov-sup__cancel" type="button" data-cancel-request="${esc(pending.id)}">${esc(T('إلغاء الطلب', 'Cancel the request'))}</button>` : ''}</div>` : `<p class="app-muted">${esc(T('لا يوجد مشرف للمشروع بعد.', 'The project has no supervisor yet.'))}</p>`;
       if (rejected.length) html += `<p class="app-muted">${esc(T('اعتذر عن الإشراف:', 'Declined:'))} ${rejected.map((r) => esc(UI.personName(r.supervisor))).join('، ')}</p>`;
       if (isLeader && !pending) html += `<form class="app-inline-form" id="ovSupForm"><input id="ovSupEmail" type="email" autocomplete="off" placeholder="${esc(T('بريد المشرف الجامعي', "Supervisor's university email"))}" aria-label="${esc(T('بريد المشرف الجامعي', "Supervisor's university email"))}"/><button class="app-btn app-btn--primary" type="submit">${esc(T('إرسال طلب إشراف', 'Send supervision request'))}</button></form>`;
       body.innerHTML = html;

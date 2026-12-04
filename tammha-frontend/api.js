@@ -9,7 +9,7 @@
 //     errors, network failures and timeouts; TammhaApi.message(error) gives the text to show
 //     in the current language (backend error codes are translated here);
 //   - optional loading state: { loader: { label, target } } wraps the call in TammhaLoader.
-// Tokens are kept in localStorage ('tammha-auth'); no other secret is ever stored here.
+// Tokens are kept in the browser storage ('tammha-auth…', one account per tab); no other secret is ever stored here.
 (function () {
   'use strict';
   const CFG = window.TAMMHA_CONFIG || { apiBaseUrl: '', requestTimeoutMs: 30000 };
@@ -29,9 +29,41 @@
   }
 
   // ---------- tokens ----------
+  // QA 44: every browser tab keeps its own account. A tab is pinned (sessionStorage) to the
+  // account it signed in with, so signing in as someone else in another tab does not switch it.
+  // The latest tokens of each account are shared by its tabs (localStorage 'tammha-auth:<userId>'),
+  // because the server revokes every session when an old refresh token is used again.
+  // 'tammha-auth' is the last sign-in: a newly opened tab starts with it.
+  const TAB_KEY = 'tammha-auth-tab';
+  const parse = (v) => { try { return JSON.parse(v || 'null'); } catch (e) { return null; } };
+  const accountKey = (v) => (v && v.user && v.user.id ? `${AUTH_KEY}:${v.user.id}` : null);
   const store = {
-    read() { try { return JSON.parse(localStorage.getItem(AUTH_KEY) || 'null'); } catch (e) { return null; } },
-    write(v) { try { if (v) localStorage.setItem(AUTH_KEY, JSON.stringify(v)); else localStorage.removeItem(AUTH_KEY); } catch (e) { /* storage unavailable */ } }
+    read() {
+      try {
+        let pinned = parse(sessionStorage.getItem(TAB_KEY));
+        if (!pinned) { // a new tab: start with the last sign-in and keep it for this tab
+          pinned = parse(localStorage.getItem(AUTH_KEY));
+          if (pinned) sessionStorage.setItem(TAB_KEY, JSON.stringify(pinned));
+        }
+        const k = accountKey(pinned);
+        return (k && parse(localStorage.getItem(k))) || pinned;
+      } catch (e) { return parse((() => { try { return localStorage.getItem(AUTH_KEY); } catch (er) { return null; } })()); }
+    },
+    write(v) {
+      try {
+        if (v) {
+          const json = JSON.stringify(v); const k = accountKey(v);
+          sessionStorage.setItem(TAB_KEY, json); localStorage.setItem(AUTH_KEY, json);
+          if (k) localStorage.setItem(k, json);
+        } else {
+          const k = accountKey(this.read());
+          sessionStorage.removeItem(TAB_KEY);
+          if (k) localStorage.removeItem(k);
+          const last = parse(localStorage.getItem(AUTH_KEY));
+          if (!last || !k || accountKey(last) === k) localStorage.removeItem(AUTH_KEY);
+        }
+      } catch (e) { /* storage unavailable */ }
+    }
   };
   function saveTokens(tokens, user) {
     const prev = store.read() || {};
