@@ -564,6 +564,12 @@ describe('Pre-integration features (AppModule integration)', () => {
       expect(
         db.user.rows.find((u: any) => u.id === ids.leila)!.universityId,
       ).toBe('uni-a');
+      // QA 52: a team member (not only the leader) sets the handbook too
+      await http()
+        .put(url)
+        .set(as('noor'))
+        .send({ universityKey: 'najran' })
+        .expect(200);
       const setup = await http()
         .get(`${API}/projects/${p['Smart Campus']}/setup`)
         .set(as('leila'))

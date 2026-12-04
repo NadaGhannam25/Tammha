@@ -1797,3 +1797,5 @@ html body .lang-toggle.lang-toggle--short{min-width:46px;height:36px;padding:0 1
 .pts.is-invalid .pts__in{border-color:#e05a5a}
 label.wz-points{grid-column:1/-1}
 #projectWizard label.wz-points > span:first-child::after{content:" *";color:#c0392b;font-weight:700}
+.pts-view{margin:0;padding-inline-start:20px}.pts-view li{margin:2px 0}.pts-view li::marker{color:#008bbf}
+.sv-page .pts__dot{background:var(--sv-blue,#5aa9c8)}.sv-page .pts__add{color:var(--sv-blue-text,#2f86a8)}.sv-page .pts__in:focus{border-color:var(--sv-blue,#5aa9c8)}

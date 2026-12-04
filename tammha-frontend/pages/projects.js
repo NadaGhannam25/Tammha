@@ -92,7 +92,7 @@
   // Errors are listed in ONE dismissible alert at the top of the body (plus the field marks).
   const modal = $('projectWizard'); const LAST_STEP = 4; let step = 1; let createdProjectId = null;
   const panels = [...document.querySelectorAll('[data-wizard-panel]')]; const tabs = [...document.querySelectorAll('.wizard-tab')];
-  $('wizardCategory').insertAdjacentHTML('beforeend', Object.entries(D.PROJECT_CATEGORIES).map(([k, l]) => `<option value="${k}">${esc(L(l))}</option>`).join(''));
+  $('wizardCategory').insertAdjacentHTML('beforeend', Object.entries(D.PROJECT_CATEGORY_CHOICES || D.PROJECT_CATEGORIES).map(([k, l]) => `<option value="${k}">${esc(L(l))}</option>`).join(''));
   $('wizardOrigin').insertAdjacentHTML('beforeend', Object.entries(D.PROJECT_ORIGINS).map(([k, l]) => `<option value="${k}">${esc(L(l))}</option>`).join(''));
   const srcOf = () => document.querySelector('input[name="wizardHandbookSource"]:checked').value;
   const uni = (key) => universities.find((u) => u.key === key) || null;

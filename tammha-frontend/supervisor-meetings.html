@@ -5,18 +5,18 @@
 <script>/* Interface language (Arabic RTL / English LTR), set before the page draws. */try{if(localStorage.getItem('tammha-settings-language')==='en'){document.documentElement.lang='en';document.documentElement.dir='ltr';}}catch(e){}</script>
 <meta content="width=device-width, initial-scale=1.0" name="viewport"/>
 <title data-en="Meetings">الاجتماعات</title><link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32.png"/><link rel="icon" type="image/png" sizes="192x192" href="assets/favicon-192.png"/><link rel="apple-touch-icon" href="assets/apple-touch-icon.png"/>
-<link href="style.css?v=qa51" rel="stylesheet"/>
-<link href="supervisor.css?v=qa51" rel="stylesheet"/>
-<link href="ltr.css?v=qa51" rel="stylesheet"/>
-<link href="loader.css?v=qa51" rel="stylesheet"/>
-<script src="i18n-en.js?v=qa51"></script>
-<script src="i18n.js?v=qa51"></script>
-<script src="loader.js?v=qa51"></script>
-<script src="config.js?v=qa51"></script>
-<script src="api.js?v=qa51"></script>
-<script src="session.js?v=qa51"></script>
-<script src="domain.js?v=qa51"></script>
-<link href="app.css?v=qa51" rel="stylesheet"/>
+<link href="style.css?v=qa52" rel="stylesheet"/>
+<link href="supervisor.css?v=qa52" rel="stylesheet"/>
+<link href="ltr.css?v=qa52" rel="stylesheet"/>
+<link href="loader.css?v=qa52" rel="stylesheet"/>
+<script src="i18n-en.js?v=qa52"></script>
+<script src="i18n.js?v=qa52"></script>
+<script src="loader.js?v=qa52"></script>
+<script src="config.js?v=qa52"></script>
+<script src="api.js?v=qa52"></script>
+<script src="session.js?v=qa52"></script>
+<script src="domain.js?v=qa52"></script>
+<link href="app.css?v=qa52" rel="stylesheet"/>
 </head>
 <body class="sv-page" data-sv-page="meetings" data-app-role="SUPERVISOR">
 <div class="app-shell">
@@ -150,15 +150,16 @@
 <label><span data-en="Start time">وقت البدء</span><input id="mTime" type="time"/><small class="field-error" data-en="Choose a time" hidden id="mTimeError">اختر الوقت</small></label>
 <label><span data-en="Duration">المدة</span><select id="mDuration"><option data-en="30 minutes" value="30">30 دقيقة</option><option data-en="45 minutes" value="45">45 دقيقة</option><option data-en="1 hour" value="60">ساعة</option><option data-en="1.5 hours" value="90">ساعة ونصف</option></select></label>
 <fieldset class="meeting-create-full sv-people"><legend data-en="Invitees">المدعوون</legend><div id="mPeople"></div><small class="field-error" data-en="Choose at least one invitee" hidden id="mPeopleError">اختر مدعوًا واحدًا على الأقل</small></fieldset>
-<label class="meeting-create-full"><span data-en="Agenda">جدول الأعمال</span><textarea id="mAgenda" rows="2"></textarea></label>
+<label class="meeting-create-full"><span data-en="Agenda">جدول الأعمال</span><div id="mAgenda"></div></label>
 </div>
 <p aria-live="polite" class="app-field-error" id="mFormError" role="alert"></p>
 <div class="meeting-modal__actions"><button class="meeting-modal__cancel" data-close-meeting data-en="Cancel" type="button">إلغاء</button><button class="meeting-modal__submit" data-en="Schedule meeting" id="mSubmit" type="submit">جدولة الاجتماع</button></div>
 </form>
 </div>
 </div>
-<script src="script.js?v=qa51"></script>
-<script src="pages/documents.js?v=qa51"></script>
-<script src="supervisor.js?v=qa51"></script>
+<script src="script.js?v=qa52"></script>
+<script src="pages/documents.js?v=qa52"></script>
+<script src="points.js?v=qa52"></script>
+<script src="supervisor.js?v=qa52"></script>
 </body>
 </html>

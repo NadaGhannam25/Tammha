@@ -70,11 +70,14 @@
     TECHNOLOGY: ['تقنية', 'Technology'],
     EDUCATION: ['تعليم', 'Education'],
     HEALTH: ['صحة', 'Health'],
-    MEDICAL: ['طبي', 'Medical'],
+    MEDICAL: ['صحة', 'Health'], // QA 52: one health category; old MEDICAL projects read as Health
     BUSINESS: ['أعمال', 'Business'],
     ENGINEERING: ['هندسة', 'Engineering'],
     OTHER: ['أخرى', 'Other']
   };
+  // QA 52: the categories offered when creating or editing a project (MEDICAL is folded into HEALTH)
+  const PROJECT_CATEGORY_CHOICES = Object.fromEntries(Object.entries(PROJECT_CATEGORIES).filter(([k]) => k !== 'MEDICAL'));
+  const categoryChoice = (c) => (c === 'MEDICAL' ? 'HEALTH' : c);
   const PROJECT_ORIGINS = {
     NEW: ['فكرة جديدة', 'New idea'],
     CONTINUATION: ['استكمال لمشروع سابق', 'Continuation'],
@@ -104,7 +107,7 @@
   window.TammhaDomain = Object.freeze({
     TASK_STATUSES, TASK_TRANSITIONS, LEADER_ONLY_TASK_STATUSES, CLOSED_TASK_STATUSES,
     PRIORITIES, STAGE_STATUSES, PROJECT_STATUSES, DOCUMENT_STATUSES, REVIEW_DECISIONS, WAITING_REVIEW,
-    PROJECT_CATEGORIES, PROJECT_ORIGINS, FEEDBACK_TARGETS,
+    PROJECT_CATEGORIES, PROJECT_CATEGORY_CHOICES, categoryChoice, PROJECT_ORIGINS, FEEDBACK_TARGETS,
     isOpenTask, isOverdue, canChangeTaskStatus, nextTaskStatuses
   });
 })();

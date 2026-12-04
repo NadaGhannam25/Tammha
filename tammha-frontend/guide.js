@@ -31,6 +31,8 @@
   let stages_ = []; // the project's stages, in order (tasks are added to one of them)
   // every student of the team selects or uploads the handbook and applies suggested tasks
   const isLeader = () => !!(w?.viewer?.canManage ?? w?.viewer?.isLeader);
+  // QA 52: any student of the team chooses or changes the handbook (the tasks stay with the leader)
+  const canHandbook = () => !!w;
   const uName = (u) => (u ? (lang === 'en' ? u.name.en : u.name.ar) : '');
   const pageChips = (pages) => (pages || []).map((p) => `<span class="hb-page" dir="${T('rtl', 'ltr')}">${esc(T(`ص ${p}`, `p. ${p}`))}</span>`).join(''); // QA 46: «ص 10» reads right to left
   function toast(text) { UI.toast(text, 'success'); }
@@ -95,7 +97,7 @@
         <div class="hbv-bar__text"><span class="hbv-bar__label">${esc(changing ? T('الدليل الحالي (يُستبدل بعد اختيار دليل جديد)', 'Current handbook (replaced once you choose a new one)') : T('دليل المشروع', 'Project handbook'))}</span>
         <strong><bdi>${esc(shownFileName(sel))}</bdi></strong><small>${esc(barMeta(sel))}</small></div>
         <div class="hbv-bar__actions">${changing ? `<button class="hbv-btn" data-cancel-change type="button">${esc(T('إلغاء', 'Cancel'))}</button>`
-          : `<button class="hbv-btn" data-view-selected type="button">${EYE}<span>${esc(T('عرض الملف', 'View file'))}</span></button>${isLeader() ? `<button class="hbv-btn" data-change-file type="button">${SWAP}<span>${esc(T('تغيير الملف', 'Change file'))}</span></button>` : ''}`}</div>`;
+          : `<button class="hbv-btn" data-view-selected type="button">${EYE}<span>${esc(T('عرض الملف', 'View file'))}</span></button>${canHandbook() ? `<button class="hbv-btn" data-change-file type="button">${SWAP}<span>${esc(T('تغيير الملف', 'Change file'))}</span></button>` : ''}`}</div>`;
     }
     $('hbChooseHead').hidden = !(has && changing);
     document.querySelector('.hb-options').hidden = !choosing;
@@ -181,7 +183,6 @@
     showFileError('');
     showChosen(file, file ? T('الملف المختار', 'Chosen file') : '');
     if (!file) { showFileError(T('اختر ملف الدليل أولًا.', 'Choose the handbook file first.')); return; }
-    if (!isLeader()) { showFileError(T('يرفع دليل المشروع قائد الفريق.', 'The Team Leader uploads the project handbook.')); return; }
     if (!(file.type === 'application/pdf' || /\.pdf$/i.test(file.name))) { showFileError(T('صيغة الملف غير مدعومة، ويُقبل ملف PDF فقط.', 'Unsupported file type. Only PDF files are accepted.')); return; }
     if (file.size === 0) { showFileError(T('الملف فارغ.', 'The file is empty.')); return; }
     if (file.size > MAX_FILE_BYTES) { showFileError(T('حجم الملف يتجاوز 20MB.', 'The file is larger than 20 MB.')); return; }

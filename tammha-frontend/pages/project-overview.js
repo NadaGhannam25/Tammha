@@ -300,7 +300,7 @@
     const p = w.project; const Dm = window.TammhaDomain || {};
     const opts = (map, cur, ph) => `<option value="">${esc(ph)}</option>` + Object.entries(map || {}).map(([k, v]) => `<option value="${esc(k)}"${k === cur ? ' selected' : ''}>${esc(T(v[0], v[1]))}</option>`).join('');
     $('epName').value = p.name || ''; $('epDescription').value = p.description || '';
-    $('epCategory').innerHTML = opts(Dm.PROJECT_CATEGORIES, p.category, T('اختر التصنيف', 'Choose the category'));
+    $('epCategory').innerHTML = opts(Dm.PROJECT_CATEGORY_CHOICES || Dm.PROJECT_CATEGORIES, Dm.categoryChoice ? Dm.categoryChoice(p.category) : p.category, T('اختر التصنيف', 'Choose the category'));
     $('epOrigin').innerHTML = opts(Dm.PROJECT_ORIGINS, p.origin, T('اختر النوع', 'Choose the type'));
     setDate('epStart', p.startDate); setDate('epEnd', p.expectedCompletionDate || p.endDate);
     $('epGoals').value = (p.objectives || []).filter(Boolean).join('\n'); $('epAbout').value = p.overview || '';
@@ -361,7 +361,7 @@
       const opts = (map, cur) => `<option value="">${esc(T('اختر', 'Choose'))}</option>` + Object.entries(map || {}).map(([k, l]) => `<option value="${k}"${k === cur ? ' selected' : ''}>${esc(T(l[0], l[1]))}</option>`).join('');
       $('ovDetails').hidden = true; panel.querySelector('.overview-editor')?.remove();
       panel.insertAdjacentHTML('beforeend', `<div class="overview-editor ov-details-editor">
-        <label><span>${esc(T('تصنيف المشروع', 'Project category'))}</span><select id="ovEdit_category">${opts(D.PROJECT_CATEGORIES, p.category)}</select></label>
+        <label><span>${esc(T('تصنيف المشروع', 'Project category'))}</span><select id="ovEdit_category">${opts(D.PROJECT_CATEGORY_CHOICES || D.PROJECT_CATEGORIES, D.categoryChoice ? D.categoryChoice(p.category) : p.category)}</select></label>
         <label><span>${esc(T('نوع المشروع', 'Project type'))}</span><select id="ovEdit_origin">${opts(D.PROJECT_ORIGINS, p.origin)}</select></label>
         <div class="overview-editor__actions"><button class="app-btn app-btn--primary" type="button" data-panel-save="details">${esc(T('حفظ', 'Save'))}</button><button class="app-btn" type="button" data-panel-cancel="1">${esc(T('إلغاء', 'Cancel'))}</button></div></div>`);
       $('ovEdit_category').focus();

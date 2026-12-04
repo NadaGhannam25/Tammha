@@ -788,7 +788,7 @@
     // same order as the students' panel: details, who was invited, the agenda, then the notes
     openDrawer(pr ? L(pr.name) : '', L(m.title), `<dl class="task-drawer__facts"><div><dt>${T('التاريخ', 'Date')}</dt><dd>${fmtDate(m.date)}</dd></div><div><dt>${T('الوقت', 'Time')}</dt><dd>${fmtTime(m.time)}</dd></div>${mins ? `<div><dt>${T('المدة', 'Length')}</dt><dd>${esc(length)}</dd></div>` : ''}</dl>
       <section class="task-drawer__block"><h3>${T('المدعوون', 'Invitees')}</h3>${people ? `<ul class="meeting-details__people">${people}</ul>` : '<p>—</p>'}</section>
-      ${m.agenda ? `<section class="task-drawer__block"><h3>${T('جدول الأعمال', 'Agenda')}</h3><p>${esc(m.agenda)}</p></section>` : ''}
+      ${m.agenda ? `<section class="task-drawer__block"><h3>${T('جدول الأعمال', 'Agenda')}</h3>${(() => { const ps = m.agenda.split('\n').map((x) => x.trim()).filter(Boolean); return ps.length > 1 ? `<ul class="pts-view">${ps.map((x) => `<li dir="auto">${esc(x)}</li>`).join('')}</ul>` : `<p>${esc(m.agenda)}</p>`; })()}</section>` : ''}
       <section class="task-drawer__block"><h3>${T('ملاحظاتي على الاجتماع', 'My meeting notes')}</h3><p class="sv-muted sv-notes-hint">${T('تظهر ملاحظاتك لطلاب الفريق للقراءة فقط، وملاحظات الطلاب خاصة بهم.', 'The team students can read your notes (read-only); their own notes stay private.')}</p>
       <div id="svNotesSaved" hidden><ul class="task-cards"><li class="task-card"><div class="task-comment__meta"><b>${esc(UI.personName(S.user || {}))}</b><time id="svNotesSavedAt"></time></div><p id="svNotesSavedText" style="white-space:pre-line"></p></li></ul>${cancelled ? '' : `<button class="team-link sv-notes-edit" type="button" id="svNotesEdit">${T('تعديل الملاحظات', 'Edit the notes')}</button>`}</div>
       ${cancelled ? `<p id="svNotesText" style="white-space:pre-line">${T('جارٍ التحميل…', 'Loading…')}</p>` : `<form class="sv-inline-form sv-notes-form" id="svNotesForm"><label class="visually-hidden" for="svNotesInput">${T('ملاحظات الاجتماع', 'Meeting notes')}</label><textarea id="svNotesInput" maxlength="20000" rows="6" placeholder="${T('اكتب ملاحظاتك على الاجتماع…', 'Write your notes on the meeting…')}" disabled></textarea><small class="field-error" hidden>${T('اكتب الملاحظات أولًا', 'Write the notes first')}</small><div class="sv-notes-actions"><button class="sv-btn" type="submit">${T('حفظ', 'Save')}</button><button class="sv-btn sv-btn--ghost" data-notes-cancel type="button">${T('إلغاء', 'Cancel')}</button></div></form>`}
@@ -844,6 +844,8 @@
     projSel.onchange = () => fillPeople(null);
     fillPeople(m ? m.people : null);
     qs('#mTitle').value = m ? m.title : '';
+    // QA 52: the agenda as separate points
+    if (window.TammhaPoints) TammhaPoints.mount(qs('#mAgenda'), { placeholder: T('اكتب نقطة من جدول الأعمال', 'Write an agenda point'), addLabel: T('إضافة نقطة', 'Add a point'), max: 10, maxLength: 190 });
     qs('#mAgenda').value = m ? m.agenda : '';
     qs('#mDuration').value = String(m ? m.duration : 60);
     const date = qs('#mDate'), time = qs('#mTime');

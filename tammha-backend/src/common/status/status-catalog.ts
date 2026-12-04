@@ -98,7 +98,8 @@ export const PROJECT_CATEGORY_LABELS: Record<ProjectCategory, Label> = {
   TECHNOLOGY: { ar: 'تقنية', en: 'Technology' },
   EDUCATION: { ar: 'تعليم', en: 'Education' },
   HEALTH: { ar: 'صحة', en: 'Health' },
-  MEDICAL: { ar: 'طبي', en: 'Medical' },
+  // QA 52: one category for health; old MEDICAL projects read as Health
+  MEDICAL: { ar: 'صحة', en: 'Health' },
   BUSINESS: { ar: 'أعمال', en: 'Business' },
   ENGINEERING: { ar: 'هندسة', en: 'Engineering' },
   OTHER: { ar: 'أخرى', en: 'Other' },

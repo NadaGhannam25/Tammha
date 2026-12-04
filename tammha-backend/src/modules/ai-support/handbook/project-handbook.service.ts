@@ -1,3 +1,4 @@
+import { assertUniversityIdentity } from '@/common/identity/university-identity';
 import {
   BadRequestException,
   ConflictException,
@@ -126,7 +127,7 @@ export class ProjectHandbookService implements OnApplicationShutdown {
     projectId: string,
     input: { title?: string; file: UploadedDocumentFile | undefined },
   ): Promise<ProjectHandbookStateDto> {
-    const project = await this.access.assertLeaderOfProject(user, projectId);
+    const project = await this.assertTeamStudent(user, projectId);
     const file = this.validateFile(input.file);
     const fileName =
       sanitizeDisplayFileName(repairMultipartFileName(file.originalname)) ||
@@ -204,7 +205,7 @@ export class ProjectHandbookService implements OnApplicationShutdown {
     releasedBytes: number;
     storage: StorageCleanupResult;
   }> {
-    const project = await this.access.assertLeaderOfProject(user, projectId);
+    const project = await this.assertTeamStudent(user, projectId);
     const row = await this.prisma.projectHandbook.findFirst({
       where: { id: handbookId, projectId: project.id },
       select: {
@@ -339,7 +340,7 @@ export class ProjectHandbookService implements OnApplicationShutdown {
     projectId: string,
     universityKey: string,
   ): Promise<ProjectHandbookStateDto> {
-    const project = await this.access.assertLeaderOfProject(user, projectId);
+    const project = await this.assertTeamStudent(user, projectId);
     // only the four handbook universities (404 UNIVERSITY_NOT_IN_HANDBOOK_LIST otherwise)
     const universityId = await this.library.handbookUniversityId(universityKey);
     const version = universityId
@@ -370,7 +371,7 @@ export class ProjectHandbookService implements OnApplicationShutdown {
     user: AuthUser,
     projectId: string,
   ): Promise<ProjectHandbookStateDto> {
-    const project = await this.access.assertLeaderOfProject(user, projectId);
+    const project = await this.assertTeamStudent(user, projectId);
     await this.prisma.project.update({
       where: { id: project.id },
       data: { handbookSource: 'UPLOAD', libraryHandbookId: null },
@@ -476,6 +477,13 @@ export class ProjectHandbookService implements OnApplicationShutdown {
   // ==========================================================
   // Internals
   // ==========================================================
+
+  /** QA 52: any student of the project's team sets the handbook (not only the leader). */
+  private async assertTeamStudent(user: AuthUser, projectId: string) {
+    const project = await this.access.assertStudentOfProject(user, projectId);
+    assertUniversityIdentity(user);
+    return project;
+  }
 
   private validateFile(file: UploadedDocumentFile | undefined) {
     if (!file) {

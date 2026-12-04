@@ -11,6 +11,9 @@
   const Api = window.TammhaApi; const UI = window.TammhaUI; const S = window.TammhaSession;
   const { T, esc } = UI;
   const $ = (id) => document.getElementById(id);
+  // QA 52: the meeting objective as separate points (like the project objectives)
+  if (window.TammhaPoints) TammhaPoints.mount(document.getElementById('meetingCreateGoals'), { placeholder: T('اكتب نقطة من هدف الاجتماع', 'Write a point of the objective'), addLabel: T('إضافة نقطة', 'Add a point'), max: 10, maxLength: 190 });
+  const pointsHtml = (text) => { const ps = String(text || '').split('\n').map((x) => x.trim()).filter(Boolean); return ps.length > 1 ? `<ul class="pts-view">${ps.map((x) => `<li dir="auto">${esc(x)}</li>`).join('')}</ul>` : `<p dir="auto">${esc(ps[0] || '')}</p>`; };
   const list = $('meetingsList');
   const header = list.querySelector('.meeting-table-header');
   const MARK = '— نقاط التحسين والمتابعة —';
@@ -194,7 +197,7 @@
     // the supervisor's notes: shared with the team, read-only for students
     const shared = (notesData?.shared || []).map((n) => `<section class="meeting-notes-field meeting-notes-field--shared"><h3>${esc(T('ملاحظات المشرف', 'Supervisor notes'))}<small>${esc(UI.personName(n.author))} · ${esc(UI.fmtDateTime(n.updatedAt))}</small></h3><div class="meeting-notes-box"><p>${esc(n.content)}</p></div></section>`).join('');
     // the objective written when the meeting was scheduled (no longer shown beside the name in the list)
-    const goals = m.description ? `<section class="meeting-notes-field meeting-notes-field--goals"><h3>${esc(T('هدف الاجتماع', 'Objective'))}</h3><div class="meeting-notes-box"><p dir="auto">${esc(m.description)}</p></div></section>` : '';
+    const goals = m.description ? `<section class="meeting-notes-field meeting-notes-field--goals"><h3>${esc(T('هدف الاجتماع', 'Objective'))}</h3><div class="meeting-notes-box">${pointsHtml(m.description)}</div></section>` : '';
     const privacy = ''; // the notes stay private, without a sentence saying so
     if (!editing) {
       sections.innerHTML = `${details}${goals}${shared}<section class="meeting-notes-field"><h3>${esc(T('ملاحظاتي', 'My notes'))}</h3><div class="meeting-notes-box"><p></p></div></section><section class="meeting-notes-field meeting-notes-field--improvements"><h3>${esc(T('نقاط التحسين والمتابعة', 'Improvement and follow-up points'))}</h3><div class="meeting-notes-box"><p></p></div></section>`;
@@ -228,7 +231,7 @@
     window.history.replaceState(null, '', window.location.pathname);
     $('meetingEndedName').textContent = m.title; dialog.hidden = false;
     // the objective written when the meeting was scheduled, as a reminder while writing the notes
-    $('meetingEndedGoalsText').textContent = m.description || ''; $('meetingEndedGoals').hidden = !m.description;
+    $('meetingEndedGoalsText').innerHTML = pointsHtml(m.description); $('meetingEndedGoals').hidden = !m.description;
     Api.get(`/meetings/${m.id}/notes`, { loader: false }).then((n) => { const parts = split(n.content); $('meetingEndedNotes').value = parts.notes; $('meetingEndedImprovements').value = parts.improvements; }).catch(() => {});
     const close = () => { dialog.hidden = true; };
     $('meetingEndedClose').onclick = close; $('meetingEndedLater').onclick = close;
