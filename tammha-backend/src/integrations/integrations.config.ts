@@ -47,6 +47,12 @@ export type AiConfig =
       /** Asked once when the main model stays busy (503) or over its quota (429). */
       fallbackModel?: string | null;
       timeoutMs: number;
+      /**
+       * QA 48: optional relay that forwards the Gemini calls (GEMINI_RELAY_URL), for a server
+       * whose own location Google refuses; the relay checks GEMINI_RELAY_SECRET.
+       */
+      relayUrl?: string | null;
+      relaySecret?: string | null;
     };
 
 /** SMTP remains the default; Resend uses HTTPS (works on Render Free). */
@@ -216,6 +222,21 @@ export function readIntegrationsConfig(env: Env): {
         120000,
         INTEGRATION_DEFAULTS.AI_REQUEST_TIMEOUT_MS,
       ),
+      ...(() => {
+        const url = str('GEMINI_RELAY_URL').replace(/\/+$/, '');
+        if (!url) return { relayUrl: null, relaySecret: null };
+        if (!/^https:\/\/[^\s/]+(\/[^\s]*)?$/.test(url)) {
+          errors.push('GEMINI_RELAY_URL must be an https:// address');
+          return { relayUrl: null, relaySecret: null };
+        }
+        const secret = str('GEMINI_RELAY_SECRET');
+        if (secret.length < 24) {
+          errors.push(
+            'GEMINI_RELAY_SECRET (at least 24 characters) is required with GEMINI_RELAY_URL',
+          );
+        }
+        return { relayUrl: url, relaySecret: secret };
+      })(),
     };
   } else {
     intInRange('AI_REQUEST_TIMEOUT_MS', 1000, 120000, 0); // format check only

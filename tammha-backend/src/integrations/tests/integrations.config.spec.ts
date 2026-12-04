@@ -112,6 +112,8 @@ describe('Integrations configuration (P10)', () => {
         model: 'models/some-gemini-id',
         fallbackModel: 'gemini-3.5-flash-lite',
         timeoutMs: 15000,
+        relayUrl: null,
+        relaySecret: null,
       });
       expect(
         read({

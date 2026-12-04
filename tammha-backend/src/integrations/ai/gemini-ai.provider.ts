@@ -66,6 +66,31 @@ export class GeminiAiTextProvider implements AiTextProvider {
       fetch(url, init) as unknown as ReturnType<FetchLike>,
   ) {
     this.model = config.model.replace(/^models\//, '');
+    // QA 48: through the relay when one is set (it forwards to Google from a supported region)
+    this.base = config.relayUrl ? `${config.relayUrl}/v1beta` : GEMINI_API_BASE;
+  }
+
+  private readonly base: string;
+  private lastWake = 0;
+
+  /**
+   * QA 48: a free relay sleeps when unused; a cheap request wakes it before the real one
+   * (at most every 5 minutes, never waits, never fails).
+   */
+  wake(): void {
+    const relay = this.config.relayUrl;
+    if (!relay || Date.now() - this.lastWake < 5 * 60_000) return;
+    this.lastWake = Date.now();
+    const controller = new AbortController();
+    const t = setTimeout(() => controller.abort(), 60_000);
+    void this.fetchFn(`${relay}/health`, {
+      method: 'GET',
+      headers: {},
+      body: undefined as unknown as string,
+      signal: controller.signal,
+    })
+      .catch(() => undefined)
+      .finally(() => clearTimeout(t));
   }
 
   isEnabled() {
@@ -211,12 +236,15 @@ export class GeminiAiTextProvider implements AiTextProvider {
     let status = 0;
     try {
       const res = await this.fetchFn(
-        `${GEMINI_API_BASE}/models/${encodeURIComponent(model)}:generateContent`,
+        `${this.base}/models/${encodeURIComponent(model)}:generateContent`,
         {
           method: 'POST',
           headers: {
             'content-type': 'application/json',
             'x-goog-api-key': this.config.apiKey,
+            ...(this.config.relayUrl && this.config.relaySecret
+              ? { 'x-relay-secret': this.config.relaySecret }
+              : {}),
           },
           body: JSON.stringify(body),
           signal: controller.signal,

@@ -1,0 +1,14 @@
+{
+  "name": "tammha-ai-relay",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Forwards Tammha's Gemini requests to Google from a supported region (QA 48).",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node test.js"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

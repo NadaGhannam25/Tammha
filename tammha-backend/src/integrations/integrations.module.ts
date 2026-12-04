@@ -1,4 +1,12 @@
-import { Global, Module } from '@nestjs/common';
+import {
+  Global,
+  Inject,
+  Injectable,
+  MiddlewareConsumer,
+  Module,
+  NestMiddleware,
+  NestModule,
+} from '@nestjs/common';
 import { IntegrationsConfigService } from './integrations-config.service';
 import { IntegrationsController } from './integrations.controller';
 import { MEETING_VIDEO_PROVIDER } from './meetings/meeting-video.provider';
@@ -17,6 +25,20 @@ import {
   createEmailSender,
   createMeetingVideoProvider,
 } from './provider-factories';
+
+/**
+ * QA 48: while the site is in use, keep the AI relay (if any) awake: any request wakes it,
+ * at most every 5 minutes, without waiting for it (see GeminiAiProvider.wake).
+ */
+@Injectable()
+export class AiRelayWakeMiddleware implements NestMiddleware {
+  constructor(@Inject(AI_TEXT_PROVIDER) private readonly ai: unknown) {}
+  use(_req: unknown, _res: unknown, next: () => void) {
+    const p = this.ai as { wake?: () => void };
+    if (typeof p?.wake === 'function') p.wake();
+    next();
+  }
+}
 
 /**
  * External integrations: validated configuration + ports (LiveKit, Gemini, SMTP e-mail).
@@ -60,4 +82,8 @@ import {
     EMAIL_SENDER,
   ],
 })
-export class IntegrationsModule {}
+export class IntegrationsModule implements NestModule {
+  configure(consumer: MiddlewareConsumer) {
+    consumer.apply(AiRelayWakeMiddleware).forRoutes('*');
+  }
+}
