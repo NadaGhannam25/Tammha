@@ -1607,7 +1607,7 @@ describe('P16 end-to-end flow (AppModule integration)', () => {
       const codeMail = [...mail.sent]
         .reverse()
         .find((m) => m.to === 'sara@uni.test')!;
-      expect(codeMail.subject).toBe('تمّمها | رمز تأكيد حذف المشروع');
+      expect(codeMail.subject).toBe('تممها | رمز تأكيد حذف المشروع');
       const mailCode = /\b(\d{6})\b/.exec(codeMail.text)![1];
       // the code is in the message only, never in the subject
       expect(codeMail.subject).not.toContain(mailCode);
@@ -1628,7 +1628,7 @@ describe('P16 end-to-end flow (AppModule integration)', () => {
       for (const to of ['sara@uni.test', 'erin@uni.test']) {
         const done = [...mail.sent]
           .reverse()
-          .find((m) => m.to === to && m.subject === 'تمّمها | تأكيد حذف المشروع');
+          .find((m) => m.to === to && m.subject === 'تممها | إشعار بحذف مشروع');
         expect(done?.text).toContain('Throwaway project');
       }
       await http()

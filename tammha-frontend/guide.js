@@ -122,7 +122,8 @@
   // ---------- Option A: university ----------
   const uniSelect = $('hbUniversity');
   function fillUniversities() {
-    uniSelect.innerHTML = `<option value="">${esc(T('اختر الجامعة', 'Select a university'))}</option>` + universities.map((u) => `<option value="${esc(u.key)}">${esc(uName(u))}</option>`).join('');
+    // QA 49: only universities whose official handbook is on the platform (no "not added yet" box)
+    uniSelect.innerHTML = `<option value="">${esc(T('اختر الجامعة', 'Select a university'))}</option>` + universities.filter((u) => u.handbook).map((u) => `<option value="${esc(u.key)}">${esc(uName(u))}</option>`).join('');
   }
   // under the university: its available editions ("Edition 2024" = the year the handbook was released)
   const editionField = $('hbEditionField'); const editionSelect = $('hbEdition');
@@ -153,10 +154,6 @@
   function renderUniversity() {
     const box = $('hbUniversityFile'); const uni = universities.find((u) => u.key === uniSelect.value);
     fillEditions(uni);
-    if (uni && !uni.handbook) {
-      box.innerHTML = `<div class="hb-unavailable"><strong>${esc(T('لم يُضف الدليل بعد', 'Handbook not added yet'))}</strong><p>${esc(T(`لم يُضف الدليل الرسمي لـ${uName(uni)} إلى المنصة بعد. يمكن رفعه من خيار "رفع دليل مخصص (PDF)".`, `The official handbook of ${uName(uni)} has not been added to the platform yet. You can upload it with "Upload a custom handbook (PDF)".`))}</p></div>`;
-      return;
-    }
     box.innerHTML = '';
   }
   editionSelect.addEventListener('change', useEdition);
@@ -328,8 +325,8 @@
         const done = suggestions.applied.has(s.id);
         return `<li class="handbook-item${done ? ' is-added' : ''}">
           <label class="handbook-check"><input data-sugg="${esc(s.id)}" type="checkbox"${done || !canApply ? ' disabled' : ''}${done ? ' checked' : ''} aria-label="${esc(T('تحديد', 'Select'))}: ${esc(s.title)}"/></label>
-          <div class="handbook-item__text"><strong dir="auto">${esc(s.title)}</strong><small dir="auto">${esc(s.description || '')}</small>${s.quote ? `<small class="hb-quote" dir="auto">"${esc(s.quote)}"</small>` : ''}</div>
-          <div class="handbook-item__meta">${pageChips(s.pages)}${canApply && !done ? `<select class="hb-owner" data-owner="${esc(s.id)}" aria-label="${esc(T('المسؤول', 'Owner'))}">${owners}</select>` : ''}</div>
+          <div class="handbook-item__text"><strong dir="auto">${esc(s.title)}</strong><small dir="auto">${esc(s.description || '')}</small>${s.quote ? `<small class="hb-quote"><bdi dir="auto">"${esc(s.quote)}"</bdi></small>` : ''}</div>
+          <div class="handbook-item__meta hb-meta-stack">${canApply && !done ? `<select class="hb-owner" data-owner="${esc(s.id)}" aria-label="${esc(T('المسؤول', 'Owner'))}">${owners}</select>` : ''}${pageChips(s.pages)}</div>
         </li>`;
       }).join('')}</ul></section>`).join('')}
       <p aria-live="polite" class="handbook-status" id="hbTaskStatus"></p>`;

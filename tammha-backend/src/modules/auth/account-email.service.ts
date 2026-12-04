@@ -9,6 +9,8 @@ import { ConfigService } from '@nestjs/config';
 import { EMAIL_SENDER, EmailSender } from '@/integrations/email/email.sender';
 import { parseCorsOrigins } from '@/config/security.config';
 import {
+  emailDate,
+  emailTime,
   EmailLanguage,
   emailLanguage,
   renderTammhaMail,
@@ -240,8 +242,8 @@ export class AccountEmailService implements OnApplicationShutdown {
     const copy =
       language === 'ar'
         ? {
-            subject: 'تمّمها | رمز التحقق',
-            body: 'استخدم الرمز التالي لتأكيد بريدك الإلكتروني في تمّمها:',
+            subject: 'تممها | رمز التحقق',
+            body: 'استخدم الرمز التالي لتأكيد بريدك الإلكتروني في تممها:',
             codeNote:
               'الرمز صالح لمدة 10 دقائق ويُستخدم مرة واحدة.\nإذا لم تطلب هذا الرمز، تجاهل هذه الرسالة.',
           }
@@ -273,8 +275,8 @@ export class AccountEmailService implements OnApplicationShutdown {
     const copy =
       language === 'ar'
         ? {
-            subject: 'تمّمها | رمز تأكيد حذف الحساب',
-            body: 'تلقينا طلبًا لحذف حسابك في منصة تمّمها نهائيًا. لإتمام الطلب، استخدم رمز التأكيد التالي:',
+            subject: 'تممها | رمز تأكيد حذف الحساب',
+            body: 'تلقينا طلبًا لحذف حسابك في منصة تممها نهائيًا. لإتمام الطلب، استخدم رمز التأكيد التالي:',
             codeNote:
               'الرمز صالح لمدة 15 دقيقة ويُستخدم مرة واحدة. بعد إدخاله يُحذف الحساب نهائيًا ولا يمكن استرجاعه.\nإذا لم تطلب ذلك، تجاهل هذه الرسالة وغيّر كلمة المرور.',
           }
@@ -302,16 +304,16 @@ export class AccountEmailService implements OnApplicationShutdown {
     const copy =
       language === 'ar'
         ? {
-            subject: 'تمّمها | رمز تأكيد حذف المشروع',
-            body: `تلقينا طلبًا لحذف مشروع "${projectName}" نهائيًا من منصة تمّمها. لإتمام الطلب، استخدم رمز التأكيد التالي:`,
+            subject: 'تممها | رمز تأكيد حذف المشروع',
+            body: `تلقينا طلبًا لحذف مشروع "${projectName}" نهائيًا من منصة تممها. لإتمام الطلب، استخدم رمز التأكيد التالي:`,
             codeNote:
-              'الرمز صالح لمدة 15 دقيقة ويُستخدم مرة واحدة. بعد إدخاله يُحذف المشروع بجميع مراحله ومهامه وملفاته واجتماعاته نهائيًا، ولا يمكن استرجاعه.\nإذا لم تطلب ذلك، تجاهل هذه الرسالة.',
+              'الرمز صالح لمدة 15 دقيقة ويُستخدم مرة واحدة. بعد إدخال الرمز يُحذف المشروع نهائيًا ولا يمكن استرجاعه.\nإذا لم تطلب ذلك، تجاهل هذه الرسالة.',
           }
         : {
             subject: 'Tammha | Project deletion code',
             body: `We received a request to permanently delete the project "${projectName}" from Tammha. To complete it, use this confirmation code:`,
             codeNote:
-              'The code is valid for 15 minutes and can be used once. Once entered, the project and all of its stages, tasks, files and meetings are deleted permanently and cannot be restored.\nIf you did not request this, ignore this email.',
+              'The code is valid for 15 minutes and can be used once. Once the code is entered, the project is deleted permanently and cannot be restored.\nIf you did not request this, ignore this email.',
           };
     await this.deliver(to, 'project deletion code', {
       ...renderTammhaMail({ language, recipientName: name, code, ...copy }),
@@ -328,21 +330,41 @@ export class AccountEmailService implements OnApplicationShutdown {
     preferredLanguage: string = 'ar',
   ) {
     const language = emailLanguage(preferredLanguage);
+    // QA 49: a formal notice with a details table (project, date, time, requested by)
+    const at = new Date();
+    const details: Array<[string, string]> =
+      language === 'ar'
+        ? [
+            ['المشروع', `"${projectName}"`],
+            ['تاريخ الحذف', emailDate(at, language)],
+            ['الوقت', emailTime(at, language)],
+            ['بطلب من', deletedByName],
+          ]
+        : [
+            ['Project', `"${projectName}"`],
+            ['Deleted on', emailDate(at, language)],
+            ['Time', emailTime(at, language)],
+            ['Requested by', deletedByName],
+          ];
     const copy =
       language === 'ar'
         ? {
-            subject: 'تمّمها | تأكيد حذف المشروع',
-            body:
-              `نود إعلامك بأنه تم حذف مشروع "${projectName}" من منصة تمّمها نهائيًا بطلب من ${deletedByName}، وحُذفت معه جميع مراحله ومهامه وملفاته واجتماعاته.\n\n` +
-              'يبقى حسابك في تمّمها كما هو، ويمكنك إنشاء مشروع جديد أو الانضمام إلى مشروع آخر في أي وقت.\n\n' +
-              'فريق تمّمها يتمنى لك كل التوفيق في مسيرتك.',
+            subject: 'تممها | إشعار بحذف مشروع',
+            body: 'نفيدكم بأنه تم حذف المشروع التالي من منصة تممها، بعد تأكيد الطلب برمز التحقق المرسل إلى صاحب الطلب:',
+            details,
+            afterBody:
+              'ونحيطكم علمًا بأن هذا الإجراء نهائي، ولا يمكن استعادة المشروع أو أيٍّ من بياناته بعد حذفه.\n' +
+              'لأي استفسار بخصوص هذا الإجراء، يُرجى التواصل مع صاحب الطلب أو مع فريق الدعم عبر البريد الإلكتروني: support@tammha.site\n\n' +
+              'مع خالص التحية،\nفريق تممها',
           }
         : {
-            subject: 'Tammha | Project deletion confirmed',
-            body:
-              `This is to let you know that the project "${projectName}" was permanently deleted from Tammha at the request of ${deletedByName}, together with all of its stages, tasks, files and meetings.\n\n` +
-              'Your Tammha account stays as it is; you can create a new project or join another one at any time.\n\n' +
-              'The Tammha team wishes you every success.',
+            subject: 'Tammha | Project deletion notice',
+            body: 'The following project was deleted from Tammha, after the request was confirmed with the verification code sent to the requester:',
+            details,
+            afterBody:
+              'Please note that this action is final; the project and its data cannot be restored.\n' +
+              'For any question about this action, contact the requester or the support team at support@tammha.site.\n\n' +
+              'Kind regards,\nThe Tammha team',
           };
     await this.deliver(to, 'project deleted', {
       ...renderTammhaMail({ language, recipientName: name, ...copy }),
@@ -360,11 +382,11 @@ export class AccountEmailService implements OnApplicationShutdown {
     const copy =
       language === 'ar'
         ? {
-            subject: 'تمّمها | تأكيد حذف الحساب',
+            subject: 'تممها | تأكيد حذف الحساب',
             body:
-              'نؤكد لك أنه تم حذف حسابك في منصة تمّمها، وحذف جميع بياناتك الشخصية، بناءً على طلبك.\n\n' +
-              'نشكرك على ثقتك بتمّمها ومشاركتك معنا خلال رحلة مشروع التخرج، ونتمنى لك دوام التوفيق والنجاح في مسيرتك الأكاديمية والمهنية.\n\n' +
-              'يسعدنا انضمامك إلى تمّمها مجددًا في أي وقت.',
+              'نؤكد لك أنه تم حذف حسابك في منصة تممها، وحذف جميع بياناتك الشخصية، بناءً على طلبك.\n\n' +
+              'نشكرك على ثقتك بتممها ومشاركتك معنا خلال رحلة مشروع التخرج، ونتمنى لك دوام التوفيق والنجاح في مسيرتك الأكاديمية والمهنية.\n\n' +
+              'يسعدنا انضمامك إلى تممها مجددًا في أي وقت.',
           }
         : {
             subject: 'Tammha | Account deletion confirmed',

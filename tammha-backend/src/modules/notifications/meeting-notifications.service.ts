@@ -46,7 +46,8 @@ export class MeetingNotificationsService {
         projectId: true,
         updatedAt: true,
         attendees: { select: { userId: true } },
-        project: { select: { teamId: true } },
+        project: { select: { teamId: true, name: true } },
+        createdBy: { select: { firstName: true, lastName: true } },
       },
     });
     if (!meeting) return [];
@@ -96,6 +97,14 @@ export class MeetingNotificationsService {
           projectId: meeting.projectId,
           scheduledAt: meeting.scheduledAt.toISOString(),
           duration: meeting.duration,
+          // QA 49: shown in the e-mail details table
+          projectName: meeting.project.name ?? null,
+          organizerName: meeting.createdBy
+            ? [meeting.createdBy.firstName, meeting.createdBy.lastName]
+                .filter(Boolean)
+                .join(' ')
+                .trim() || null
+            : null,
         },
         // a new key for every change of the meeting; repeats of the same change are skipped
         dedupeKey: `meeting:${meeting.id}:${change}:${meeting.updatedAt.getTime()}`,

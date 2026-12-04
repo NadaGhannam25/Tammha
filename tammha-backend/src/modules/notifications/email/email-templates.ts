@@ -2,7 +2,10 @@ import { NotificationType } from '@prisma/client';
 import {
   EmailLanguage,
   emailActionUrl,
+  emailDate,
+  emailDuration,
   emailLanguage,
+  emailTime,
   renderTammhaMail,
 } from '@/common/email/email-layout';
 
@@ -60,16 +63,8 @@ const enStatus: Record<string, string> = {
 const status = (value: string, lang: EmailLanguage) =>
   (lang === 'ar' ? arStatus : enStatus)[value] ??
   (lang === 'ar' ? 'محدّثة' : 'updated');
-const date = (raw: string, lang: EmailLanguage) => {
-  if (!raw) return '';
-  const parsed = new Date(raw);
-  return Number.isNaN(parsed.getTime())
-    ? ''
-    : new Intl.DateTimeFormat(lang === 'ar' ? 'ar-SA' : 'en-GB', {
-        dateStyle: 'medium',
-        timeZone: 'Asia/Riyadh',
-      }).format(parsed);
-};
+// QA 49: Gregorian date in Saudi time (was the locale default, Hijri in ar-SA)
+const date = (raw: string, lang: EmailLanguage) => emailDate(raw, lang);
 
 /**
  * Source events are authoritative: never interpret arbitrary notification text as HTML.
@@ -98,7 +93,13 @@ export function renderNotificationEmail(input: {
     value(data, key) || one(defaultAr, defaultEn);
   const subject = (a: string, e: string) =>
     one(`تممها | ${a}`, `Tammha | ${e}`);
-  let output = fallback(input, lang);
+  let output: {
+    subject: string;
+    body: string;
+    button: string;
+    details?: Array<[string, string]>;
+    afterBody?: string;
+  } = fallback(input, lang);
   const set = (
     aTitle: string,
     enTitle: string,
@@ -120,7 +121,6 @@ export function renderNotificationEmail(input: {
   const document = n('documentTitle', 'المستند', 'the document');
   const person = n('actorName', 'أحد أعضاء الفريق', 'a team member');
   const due = date(value(data, 'dueDate'), lang);
-  const when = date(value(data, 'scheduledAt'), lang);
 
   switch (t) {
     case NotificationType.TEAM_INVITATION:
@@ -164,23 +164,24 @@ export function renderNotificationEmail(input: {
       );
       break;
     case NotificationType.SUPERVISION_RESPONDED:
+      // QA 49: formal, without congratulations
       if (kind === 'supervision_accepted') {
         set(
           'قبول طلب الإشراف',
           'Supervision Request Accepted',
-          `تمت الموافقة على طلب الإشراف على مشروع ${label(project)} من ${person}.`,
-          `${person} accepted the supervision request for ${quote(project)}.`,
-          'عرض المشروع',
-          'View Project',
+          `نفيدكم بأنه تم قبول طلب الإشراف على مشروع ${label(project)} من قِبل ${person}، وأصبح المشروع مرتبطًا بالمشرف اعتبارًا من تاريخه.\nويمكنكم متابعة سير العمل في المشروع والتواصل مع المشرف من خلال منصة تممها.\n\nمع خالص التحية،\nفريق تممها`,
+          `The supervision request for ${quote(project)} was accepted by ${person}, and the project is now linked to the supervisor.\nYou can follow the project's progress and communicate with your supervisor through Tammha.\n\nKind regards,\nThe Tammha team`,
+          'الدخول إلى تممها',
+          'Open Tammha',
         );
       } else {
         set(
-          'تحديث طلب الإشراف',
-          'Supervision Request Update',
-          `اعتذر ${person} عن قبول طلب الإشراف على مشروع ${label(project)}.`,
-          `${person} declined the supervision request for ${quote(project)}.`,
-          'إدارة طلبات الإشراف',
-          'Manage Supervision Requests',
+          'تعذّر قبول طلب الإشراف',
+          'Supervision Request Not Accepted',
+          `نود إبلاغكم بأنه تعذّر قبول طلب الإشراف على مشروع ${label(project)} من قِبل ${person}.\n\nمع خالص التحية،\nفريق تممها`,
+          `We would like to inform you that the supervision request for ${quote(project)} could not be accepted by ${person}.\n\nKind regards,\nThe Tammha team`,
+          'الدخول إلى تممها',
+          'Open Tammha',
         );
       }
       break;
@@ -274,35 +275,60 @@ export function renderNotificationEmail(input: {
       );
       break;
     case NotificationType.MEETING_INVITATION:
-      set(
-        'تمت جدولة اجتماع جديد',
-        'New Meeting Scheduled',
-        `تمت جدولة اجتماع ${label(meeting)}${when ? ` بتاريخ ${when}` : ''}.`,
-        `A meeting ${quote(meeting)} has been scheduled${when ? ` for ${when}` : ''}.`,
-        'تفاصيل الاجتماع',
-        'View Meeting',
-      );
-      break;
     case NotificationType.MEETING_UPDATED:
-      set(
-        'تحديث موعد اجتماع',
-        'Meeting Updated',
-        `تم تحديث تفاصيل اجتماع ${label(meeting)}${when ? ` المقرر بتاريخ ${when}` : ''}.`,
-        `The meeting ${quote(meeting)} was updated${when ? `, now scheduled for ${when}` : ''}.`,
-        'مراجعة الاجتماع',
-        'Review Meeting',
+    case NotificationType.MEETING_CANCELLED: {
+      // QA 49: formal wording with a details table (date, time, duration, organiser)
+      const at = value(data, 'scheduledAt');
+      const projectName = value(data, 'projectName');
+      const forProject = projectName
+        ? one(` لمشروع ${label(projectName)}`, ` for ${quote(projectName)}`)
+        : '';
+      const rows: Array<[string, string]> = [
+        [one('التاريخ', 'Date'), emailDate(at, lang)],
+        [one('الوقت', 'Time'), emailTime(at, lang)],
+      ];
+      if (t !== NotificationType.MEETING_CANCELLED) {
+        rows.push([one('المدة', 'Duration'), emailDuration(data.duration, lang)]);
+        rows.push([one('المنظِّم', 'Organiser'), value(data, 'organizerName')]);
+      }
+      const join = one(
+        'يمكنك الانضمام إلى الاجتماع من صفحة الاجتماعات عند موعده.',
+        'You can join the meeting from the Meetings page when it starts.',
       );
+      if (t === NotificationType.MEETING_INVITATION)
+        output = {
+          subject: subject(`دعوة لحضور اجتماع ${label(meeting)}`, `Invitation to the meeting ${quote(meeting)}`),
+          body: one(
+            `يسرّنا دعوتك لحضور اجتماع ${label(meeting)}${forProject}، وفق التفاصيل التالية:`,
+            `You are invited to attend the meeting ${quote(meeting)}${forProject}, as follows:`,
+          ),
+          button: '',
+          details: rows,
+          afterBody: join,
+        };
+      else if (t === NotificationType.MEETING_UPDATED)
+        output = {
+          subject: subject(`تحديث موعد اجتماع ${label(meeting)}`, `The meeting ${quote(meeting)} was updated`),
+          body: one(
+            `نفيدكم بتحديث اجتماع ${label(meeting)}${forProject}، وأصبحت تفاصيله كالتالي:`,
+            `The meeting ${quote(meeting)}${forProject} was updated. Its details are now:`,
+          ),
+          button: '',
+          details: rows,
+          afterBody: join,
+        };
+      else
+        output = {
+          subject: subject(`إلغاء اجتماع ${label(meeting)}`, `The meeting ${quote(meeting)} was cancelled`),
+          body: one(
+            `نفيدكم بإلغاء اجتماع ${label(meeting)}${forProject}، الذي كان مقررًا وفق التفاصيل التالية:`,
+            `The meeting ${quote(meeting)}${forProject}, which was scheduled as follows, was cancelled:`,
+          ),
+          button: '',
+          details: rows,
+        };
       break;
-    case NotificationType.MEETING_CANCELLED:
-      set(
-        'تم إلغاء اجتماع',
-        'Meeting Cancelled',
-        `تم إلغاء اجتماع ${label(meeting)}${when ? ` المقرر بتاريخ ${when}` : ''}.`,
-        `The meeting ${quote(meeting)}${when ? ` scheduled for ${when}` : ''} was cancelled.`,
-        'عرض الاجتماعات',
-        'View Meetings',
-      );
-      break;
+    }
     case NotificationType.DOCUMENT_SUBMITTED:
       if (Number(data.version) > 1)
         set(
@@ -395,6 +421,8 @@ export function renderNotificationEmail(input: {
     recipientName: input.recipientName,
     subject: output.subject,
     body: output.body,
+    details: output.details,
+    afterBody: output.afterBody,
     buttonLabel: url ? one('الدخول إلى تممها', 'Open Tammha') : undefined,
     actionUrl: url,
   });

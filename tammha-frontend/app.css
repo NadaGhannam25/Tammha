@@ -1760,3 +1760,9 @@ html body .lang-toggle.lang-toggle--short{min-width:46px;height:36px;padding:0 1
 .ai-note__chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
 .ai-note__chip{border:1px solid #b9dcec;color:#0b6e99;border-radius:999px;padding:4px 12px;font:inherit;font-size:12px;font-weight:700;background:#fff;cursor:pointer}
 .ai-note__chip:hover{background:#eef8fc}
+/* QA 49: suggested task card — box on top with the page under it; the handbook quote under the Arabic text */
+.hb-suggestions .handbook-item{align-items:start}
+.hb-suggestions .handbook-check{margin-top:3px}
+.hb-meta-stack{flex-direction:column;align-items:center;gap:6px}
+.hb-meta-stack .hb-owner{margin-inline-start:0}
+.hb-suggestions .hb-quote{margin-top:6px;padding-inline-start:10px;border-inline-start:2px solid #c9d3da;text-align:start}

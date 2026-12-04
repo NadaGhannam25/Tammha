@@ -267,7 +267,8 @@
         if (attempt) await new Promise((r) => setTimeout(r, 1500 * attempt));
         try {
           const list = await Api.get('/handbooks/universities', { quiet: true });
-          universities = list || [];
+          // QA 49: only universities whose official handbook is on the platform
+          universities = (list || []).filter((u) => u && u.handbook);
           $('wizardHandbookUniversity').insertAdjacentHTML('beforeend', universities.map((u) => `<option value="${esc(u.key)}">${esc(uName(u))}</option>`).join(''));
           setErr('wizardHandbook', '');
         } catch (err) { if (attempt === 3) setErr('wizardHandbook', Api.message(err)); }
