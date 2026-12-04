@@ -282,7 +282,7 @@
     u.onboardingCompleted = true; Api.saveUser(u);
     Api.post('/users/me/onboarding/complete', {}).catch(() => {});
     const STEPS = [
-      ['home', T('الرئيسية', 'Home'), T('لوحة التحكم: ملخص مشاريعك واجتماعاتك القادمة، وتقويم المهام والمواعيد.', 'Your dashboard: your projects, upcoming meetings and a calendar of tasks and dates.')],
+      ['home', T('الرئيسية', 'Home'), T('صفحتك الرئيسية: تعرض مشاريعك ونسبة إنجاز كل منها، واجتماعاتك القادمة، وتقويمًا بمواعيد المهام.', 'Your dashboard: your projects, upcoming meetings and a calendar of tasks and dates.')],
       ['projects', T('المشاريع', 'Projects'), T('من هنا تنشئ مشروعك بصفتك قائد الفريق، أو تنضم إلى مشروع زميلك برمز الدعوة. لكل مشروع مراحله ومهامه وملفاته.', 'Create your project as Team Leader, or join a classmate’s project with an invitation code. Each project has its own stages, tasks and files.')],
       ['tasks', T('المهام', 'Tasks'), T('وزّع المهام على أعضاء الفريق، وتابع حالتها ومواعيد تسليمها.', 'Share the tasks among the team and follow their status and due dates.')],
       ['meetings', T('الاجتماعات', 'Meetings'), T('اجتمع مع فريقك ومشرفك، واحفظ ملاحظاتك بعد كل اجتماع.', 'Meet your team and supervisor, and keep your notes after each meeting.')],
@@ -293,7 +293,7 @@
     const root = document.createElement('div');
     root.id = 'onbTour'; root.className = 'onb-tour';
     root.innerHTML = `<div class="onb-tour__spot" aria-hidden="true"></div>
-      <div class="onb-tour__hello"><img src="assets/tammha-login-logo.png" alt=""><div><b>${esc(u.firstName ? T(`أهلًا ${u.firstName} في تمّمها`, `Welcome to Tammha, ${u.firstName}`) : T('أهلًا بك في تمّمها', 'Welcome to Tammha'))}</b><span>${esc(T('نعرّفك على أهم الأقسام في أقل من دقيقة.', 'A one-minute look at the main sections.'))}</span></div></div>
+      <div class="onb-tour__hello"><img src="assets/tammha-login-logo.png" alt=""><div><b>${esc(u.firstName ? T(`أهلًا ${u.firstName} في تممها`, `Welcome to Tammha, ${u.firstName}`) : T('أهلًا بك في تممها', 'Welcome to Tammha'))}</b><span>${esc(T('نعرّفك على أهم الأقسام في أقل من دقيقة.', 'A one-minute look at the main sections.'))}</span></div></div>
       <div class="onb-tour__tip" role="dialog" aria-modal="true" aria-labelledby="onbTourTitle">
         <div class="onb-tour__head"><span id="onbTourCount"></span><ol class="onb-tour__dots" aria-hidden="true">${STEPS.map(() => '<li></li>').join('')}</ol></div>
         <h2 id="onbTourTitle"></h2><p id="onbTourText"></p>

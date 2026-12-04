@@ -137,26 +137,34 @@
     editionSelect.innerHTML = `<option value="">${esc(T('اختر الإصدار', 'Select an edition'))}</option>` + (h ? `<option value="${esc(h.versionId)}">${esc(editionName(h))}</option>` : '');
     const sel = selected();
     if (h && sel && sel.kind === 'UNIVERSITY' && sel.key === uni.key) editionSelect.value = h.versionId;
+    fillUniProjects();
   }
-  // choosing an edition makes it the project's handbook at once (Team Leader)
+  // QA 51: the third list: the project the handbook is set for (opens once an edition is chosen)
+  const uniProject = $('hbUniProject');
+  function fillUniProjects() {
+    const ready = !!editionSelect.value;
+    uniProject.disabled = !ready;
+    uniProject.innerHTML = `<option value="">${esc(T('اختر المشروع', 'Select a project'))}</option>` + (ready ? projects.map((p) => `<option value="${esc(p.id)}">${esc(p.name)}</option>`).join('') : '');
+  }
+  // QA 51: the handbook is set only once the project is chosen (university -> edition -> project)
   async function useEdition() {
     const uni = universities.find((u) => u.key === uniSelect.value);
-    if (!uni || !uni.handbook || !editionSelect.value) return;
-    const sel = selected();
-    if (sel && sel.kind === 'UNIVERSITY' && sel.key === uni.key && !changing) return;
-    if (!isLeader()) { UI.toast(T('يعتمد دليل المشروع قائد الفريق.', 'The Team Leader sets the project handbook.'), 'error'); editionSelect.value = ''; return; }
+    const pid = uniProject.value; const proj = projects.find((p) => p.id === pid);
+    if (!uni || !uni.handbook || !editionSelect.value || !proj) return;
     try {
-      state = await Api.put(`/projects/${projectId}/handbook/university-selection`, { universityKey: uni.key }, { loader: { label: T('جارٍ اعتماد الدليل…', 'Setting the handbook…') } });
-      changing = false; aiOpen = false; suggestions = null; afterChange();
-      toast(T(`اعتُمد دليل ${uName(uni)} لمشروع ${w.name}.`, `${uName(uni)}'s handbook is now used for ${w.name}.`));
-    } catch (err) { UI.toast(Api.message(err), 'error'); editionSelect.value = ''; }
+      const st = await Api.put(`/projects/${pid}/handbook/university-selection`, { universityKey: uni.key }, { loader: { label: T('جارٍ اعتماد الدليل…', 'Setting the handbook…') } });
+      if (pid === projectId) { state = st; changing = false; aiOpen = false; suggestions = null; afterChange(); }
+      else { $('hbProject').value = pid; await loadProject(pid); }
+      toast(T(`اعتُمد دليل ${uName(uni)} لمشروع ${proj.name}.`, `${uName(uni)}'s handbook is now used for ${proj.name}.`));
+    } catch (err) { UI.toast(Api.message(err), 'error'); uniProject.value = ''; }
   }
   function renderUniversity() {
     const box = $('hbUniversityFile'); const uni = universities.find((u) => u.key === uniSelect.value);
     fillEditions(uni);
     box.innerHTML = '';
   }
-  editionSelect.addEventListener('change', useEdition);
+  editionSelect.addEventListener('change', fillUniProjects);
+  uniProject.addEventListener('change', useEdition);
   uniSelect.addEventListener('change', renderUniversity);
   // ---------- Option B: own PDF ----------
   const fileInput = $('hbFile'); const drop = $('hbDrop'); const fileError = $('hbFileError');

@@ -883,10 +883,11 @@ describe('AI request limits', () => {
   });
   afterAll(async () => w?.app.close());
 
-  it('per-user hourly limit (failed calls count too) -> 429 with retryAfterSeconds', async () => {
+  it('per-user hourly limit (QA 51: failed calls do not count) -> 429 with retryAfterSeconds', async () => {
     await ask('alice').expect(201);
     ai.nextError(new AiProviderError('AI_PROVIDER_UNAVAILABLE'));
     await ask('alice').expect(503);
+    await ask('alice').expect(201);
     await ask('alice').expect(201);
     const res = await ask('alice').expect(429);
     expect(res.body).toMatchObject({
@@ -894,7 +895,7 @@ describe('AI request limits', () => {
       details: { scope: 'user_hourly' },
     });
     expect(res.body.details.retryAfterSeconds).toBeGreaterThan(3000);
-    expect(ai.requests).toHaveLength(3);
+    expect(ai.requests).toHaveLength(4);
   });
 
   it('per-project daily limit applies to all members together', async () => {

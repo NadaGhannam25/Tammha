@@ -299,6 +299,12 @@
     const code = err.code || err.name;
     // QA 46: an AI error carries a short reference (the exact reason) for support, e.g. «الرمز: AI_PROVIDER_RATE_LIMITED/429»
     const ref = err.details && err.details.reason ? ` (${T('الرمز', 'Ref')}: ${err.details.reason}${err.details.providerStatus ? '/' + err.details.providerStatus : ''})` : '';
+    // QA 51: the AI limit says when the next request is possible
+    if (code === 'AI_RATE_LIMITED' && err.details && err.details.retryAfterSeconds) {
+      const m = Math.max(1, Math.ceil(err.details.retryAfterSeconds / 60));
+      const when = m >= 60 ? T(`بعد ${Math.ceil(m / 60)} ساعة`, `in ${Math.ceil(m / 60)} h`) : T(`بعد ${m} دقيقة`, `in ${m} min`);
+      return T(`بلغت الحد المسموح من طلبات الذكاء الاصطناعي. يمكنك المحاولة ${when}.`, `You reached the AI request limit. You can try again ${when}.`);
+    }
     if (MESSAGES[code]) return T(...MESSAGES[code]) + ref;
     if (err.status === 401) return T(...MESSAGES.UNAUTHORIZED);
     if (err.status === 403) return T(...MESSAGES.FORBIDDEN);

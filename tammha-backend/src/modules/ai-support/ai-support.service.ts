@@ -423,20 +423,22 @@ export class AISupportService {
         select: { createdAt: true },
         orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
       });
+    // QA 51: requests the AI service failed are not counted
+    const NOT_FAILED = { not: AISupportStatus.FAILED };
     const [hour, day, project, oldestHour, oldestDay, oldestProject] =
       await Promise.all([
         this.prisma.aISupport.count({
-          where: { userId: user.id, createdAt: { gte: hourFrom } },
+          where: { userId: user.id, createdAt: { gte: hourFrom }, status: NOT_FAILED },
         }),
         this.prisma.aISupport.count({
-          where: { userId: user.id, createdAt: { gte: dayFrom } },
+          where: { userId: user.id, createdAt: { gte: dayFrom }, status: NOT_FAILED },
         }),
         this.prisma.aISupport.count({
-          where: { projectId, createdAt: { gte: dayFrom } },
+          where: { projectId, createdAt: { gte: dayFrom }, status: NOT_FAILED },
         }),
-        oldest({ userId: user.id, createdAt: { gte: hourFrom } }),
-        oldest({ userId: user.id, createdAt: { gte: dayFrom } }),
-        oldest({ projectId, createdAt: { gte: dayFrom } }),
+        oldest({ userId: user.id, createdAt: { gte: hourFrom }, status: NOT_FAILED }),
+        oldest({ userId: user.id, createdAt: { gte: dayFrom }, status: NOT_FAILED }),
+        oldest({ projectId, createdAt: { gte: dayFrom }, status: NOT_FAILED }),
       ]);
     const q = (
       limit: number,
@@ -553,6 +555,8 @@ export class AISupportService {
         tx.aISupport.findMany({
           where: {
             userId: user.id,
+            // QA 51: a request the AI service failed does not use up the limit
+            status: { not: AISupportStatus.FAILED },
             createdAt: { gte: new Date(now - HOUR_MS) },
           },
           select: { createdAt: true },
@@ -562,6 +566,7 @@ export class AISupportService {
         tx.aISupport.count({
           where: {
             userId: user.id,
+            status: { not: AISupportStatus.FAILED },
             createdAt: { gte: new Date(now - DAY_MS) },
           },
         }),
@@ -569,6 +574,7 @@ export class AISupportService {
           ? tx.aISupport.count({
               where: {
                 projectId: project.id,
+                status: { not: AISupportStatus.FAILED },
                 createdAt: { gte: new Date(now - DAY_MS) },
               },
             })

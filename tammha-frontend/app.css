@@ -1766,3 +1766,34 @@ html body .lang-toggle.lang-toggle--short{min-width:46px;height:36px;padding:0 1
 .hb-meta-stack{flex-direction:column;align-items:center;gap:6px}
 .hb-meta-stack .hb-owner{margin-inline-start:0}
 .hb-suggestions .hb-quote{margin-top:6px;padding-inline-start:10px;border-inline-start:2px solid #c9d3da;text-align:start}
+
+/* QA 51: the empty state inside the supervisor cards keeps one white box (no small box inside it) */
+.sv-tab-card .sv-empty,.sv-reviews-card #svReviewTable>.sv-empty{border:0!important;background:none!important;box-shadow:none!important}
+/* QA 51: the two project cards fill the white box (no empty space at the side) */
+@media (min-width:760px){.projects-card .projects-list,.projects-list{grid-template-columns:repeat(2,minmax(0,1fr))!important}}
+/* QA 51: the chips under "outside the assistant" are blue with white text (like the quick questions) */
+.ai-note__chip{border-color:transparent;background:var(--sv-blue,#0b8fc0);color:#fff}
+.ai-note__chip:hover,.ai-note__chip:focus-visible{background:var(--sv-blue-dark,#0a7aa5);color:#fff}
+/* QA 51: the overview strip centred */
+.ov-tile{align-items:center;text-align:center}
+.ov-tile__value{max-width:100%}
+.ov-tile__link,.ov-tile__btn{align-self:center}
+/* QA 51: "Supervisor name" one step lighter than the section title */
+.ov-sup__label{font-size:14px;font-weight:600;color:#3d5866}
+.ov-sup__col b{font-size:14px;font-weight:700;color:#173d57}
+/* QA 51: "+ Add a stage" blue with white text */
+#saveCustomStage.wz-btn--soft{border-color:#008bbf;background:#008bbf;color:#fff}
+#saveCustomStage.wz-btn--soft:hover{background:#0079a8;border-color:#0079a8}
+/* QA 51: objectives as separate points (a blue dot and its own field for each) */
+.pts{display:grid;gap:8px}
+.pts__list{display:grid;gap:8px}
+.pts__row{display:flex;align-items:center;gap:10px}
+.pts__dot{width:8px;height:8px;border-radius:50%;background:#008bbf;flex:none}
+.pts__in{flex:1;min-width:0;height:42px;padding:0 12px;border:1px solid #dbe5ec;border-radius:10px;background:#fff;font:inherit;font-size:14px;color:#173d57}
+.pts__in:focus{outline:none;border-color:#008bbf;box-shadow:0 0 0 3px rgba(0,139,191,.12)}
+.pts__del{flex:none;width:30px;height:30px;border:0;border-radius:8px;background:none;color:#9aabb5;font-size:18px;line-height:1;cursor:pointer}
+.pts__del:hover{background:#f1f5f8;color:#c0392b}
+.pts__add{justify-self:start;padding:4px 2px;border:0;background:none;color:#008bbf;font:inherit;font-size:13px;font-weight:700;cursor:pointer}
+.pts.is-invalid .pts__in{border-color:#e05a5a}
+label.wz-points{grid-column:1/-1}
+#projectWizard label.wz-points > span:first-child::after{content:" *";color:#c0392b;font-weight:700}

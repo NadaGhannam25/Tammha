@@ -135,6 +135,8 @@
     const text = document.getElementById('verifyText');
     const actions = document.getElementById('verifyActions');
     const set = (t, p, html) => { title.textContent = t; text.textContent = p; actions.innerHTML = html || ''; };
+    // QA 51: the "could not be verified" state shows its own envelope (red ×)
+    const failVisual = () => { const img = document.querySelector('.auth-flow-visual img'); if (img) img.src = 'assets/email-failed.png'; };
     const signedIn = !!(Api.session() && Api.session().accessToken);
     const continueTo = () => { const u = Api.session()?.user; return u && u.role === 'SUPERVISOR' ? 'supervisor.html' : 'dashboard.html'; };
     if (token) {
@@ -151,7 +153,7 @@
           set(T('تم تأكيد البريد', 'Email verified'), university ? T('تم تأكيد بريدك الجامعي.', 'Your university email is verified.') : T('تم تأكيد بريدك الإلكتروني، ويمكنك الآن استخدام المنصة.', 'Your email is verified. You can now use the platform.'),
             `<a class="auth-primary-button" href="${signedIn ? continueTo() : 'login.html'}">${signedIn ? T('المتابعة', 'Continue') : T('تسجيل الدخول', 'Sign in')}</a>`);
         })
-        .catch((e) => stop() || set(T('تعذّر تأكيد البريد', 'The email could not be verified'), Api.message(e), `<a class="auth-primary-button" href="verify-email.html?pending=1">${T('إدخال رمز التحقق', 'Enter a verification code')}</a>`));
+        .catch((e) => stop() || failVisual() || set(T('تعذّر تأكيد البريد', 'The email could not be verified'), Api.message(e), `<a class="auth-primary-button" href="verify-email.html?pending=1">${T('إدخال رمز التحقق', 'Enter a verification code')}</a>`));
     } else if (!university) {
       codeScreen();
     } else {

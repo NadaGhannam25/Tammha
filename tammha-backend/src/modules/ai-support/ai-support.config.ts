@@ -23,9 +23,9 @@ export interface AiSupportSettings {
 }
 
 export const AI_SUPPORT_DEFAULTS: AiSupportSettings = {
-  userHourlyLimit: 10,
+  userHourlyLimit: 30, // QA 51: the daily limit (30) is the one that counts
   userDailyLimit: 30,
-  projectDailyLimit: 60,
+  projectDailyLimit: 90,
   maxOutputTokens: 4096,
   handbookMaxChars: 8000,
   handbookMaxExcerpts: 8,

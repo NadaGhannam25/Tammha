@@ -11,6 +11,8 @@
   const Api = window.TammhaApi; const UI = window.TammhaUI; const S = window.TammhaSession; const D = window.TammhaDomain;
   const { T, L, esc } = UI;
   const $ = (id) => document.getElementById(id);
+  // QA 51: objectives as a list of points (one field per objective)
+  TammhaPoints.mount(document.getElementById('epGoals'), { placeholder: T('اكتب هدفًا من أهداف المشروع', 'Write a project objective'), addLabel: T('إضافة هدف', 'Add an objective') });
   let w = null;
 
   function render() {
@@ -120,7 +122,7 @@
     // an empty-state card inside the section: what is missing, and the way to add it
     const ADD = {
       idea: [T('أضف نبذة عن المشروع ليتعرّف عليه الفريق والمشرف.', 'Add the project overview for the team and the supervisor.'), 'idea'],
-      goals: [T('أضف أهداف المشروع، هدفًا في كل سطر.', 'Add the project objectives, one per line.'), 'goals'],
+      goals: [T('أضف أهداف المشروع.', 'Add the project objectives.'), 'goals'],
       details: [T('اختر تصنيف المشروع ونوعه.', 'Choose the project category and type.'), 'details'],
       supervisor: [T('أرسل طلب إشراف إلى مشرفك الأكاديمي من الحقل أدناه.', 'Send a supervision request to your academic supervisor below.')],
       handbook: [T('اختر دليل المشروع من المكتبة أو ارفع دليل جامعتك.', "Choose the project handbook from the library or upload your university's.")],
@@ -158,9 +160,11 @@
     const tile = (label, value, extra = '', missing = false) => `<div class="ov-tile"><span class="ov-tile__label">${esc(label)}</span><span class="ov-tile__value${missing ? ' is-missing' : ''}" title="${esc(value)}">${esc(value)}</span>${extra}</div>`;
     const sup = ((w.supervisors || [])[0] || {}).user || (w.supervisors || [])[0];
     const h = w.handbook || {}; const guideUrl = `guide.html?project=${encodeURIComponent(w.id)}`;
-    const guide = h.state === 'READY' ? tile(T('دليل المشروع', 'Project handbook'), h.title || T('تم اختياره', 'Chosen'), `<a class="ov-tile__link" href="${guideUrl}">${esc(T('عرض الدليل', 'View the handbook'))}</a>`)
+    // QA 51: the handbook tile shows only its name (no "choose / view" link)
+    void guideUrl;
+    const guide = h.state === 'READY' ? tile(T('دليل المشروع', 'Project handbook'), h.title || T('تم اختياره', 'Chosen'))
       : h.state === 'PROCESSING' ? tile(T('دليل المشروع', 'Project handbook'), T('قيد المعالجة', 'Processing'), '', true)
-      : tile(T('دليل المشروع', 'Project handbook'), h.state === 'FAILED' ? T('تعذّرت قراءته', 'Could not be read') : MISSING, `<a class="ov-tile__btn" href="${guideUrl}">${PLUS}<span>${esc(T('اختيار الدليل', 'Choose the handbook'))}</span></a>`, true);
+      : tile(T('دليل المشروع', 'Project handbook'), h.state === 'FAILED' ? T('تعذّرت قراءته', 'Could not be read') : MISSING, '', true);
     box.innerHTML = tile(T('تصنيف المشروع', 'Project category'), cat || MISSING, cat ? '' : edit(T('إضافة التصنيف', 'Add the category')), !cat)
       + tile(T('نوع المشروع', 'Project type'), org || MISSING, org ? '' : edit(T('إضافة النوع', 'Add the type')), !org)
       + (sup ? tile(T('المشرف الأكاديمي', 'Academic supervisor'), UI.personName(sup), sup.email ? `<a class="ov-tile__link" dir="ltr" href="mailto:${esc(sup.email)}">${esc(sup.email)}</a>` : '')
@@ -188,7 +192,7 @@
       const st = document.querySelector('#ovSupTile .ov-tile__value'); if (st && pending) st.textContent = T('بانتظار الرد', 'Awaiting reply');
       // QA 45: a pending request shows like the supervisor box (columns), with the status in orange text
       const ps = pending && (pending.supervisor || {});
-      let html = pending ? `<div class="ov-sup ov-sup--pending"><div class="ov-sup__col"><span class="ov-sup__label">${esc(T('المشرف المطلوب', 'Requested supervisor'))}</span><b>${esc(UI.personName(ps))}</b></div>
+      let html = pending ? `<div class="ov-sup ov-sup--pending"><div class="ov-sup__col"><span class="ov-sup__label">${esc(T('اسم المشرف', 'Supervisor name'))}</span><b>${esc(UI.personName(ps))}</b></div>
         ${ps.email ? `<div class="ov-sup__col"><span class="ov-sup__label">${esc(T('البريد الإلكتروني', 'Email'))}</span><a dir="ltr" href="mailto:${esc(ps.email)}">${esc(ps.email)}</a></div>` : ''}
         <div class="ov-sup__col"><span class="ov-sup__label">${esc(T('حالة الطلب', 'Request status'))}</span><b class="ov-sup__pending">${esc(T('بانتظار الرد', 'Awaiting reply'))}</b></div>
         ${isLeader ? `<button class="ov-sup__cancel" type="button" data-cancel-request="${esc(pending.id)}">${esc(T('إلغاء الطلب', 'Cancel the request'))}</button>` : ''}</div>` : `<p class="app-muted">${esc(T('لا يوجد مشرف للمشروع بعد.', 'The project has no supervisor yet.'))}</p>`;
@@ -408,9 +412,9 @@
     const d = Dlg().open({
       image: 'assets/account-warning.png', tone: 'danger',
       title: T('مغادرة المشروع؟', 'Leave the project?'),
-      body: `<p>${esc(T(`ستغادر مشروع "${w.project.name}" ولن تتمكن من الوصول إليه بعد ذلك. تُلغى إسنادات مهامك غير المكتملة، وتبقى مساهماتك السابقة في المشروع.`, `You will leave the project "${w.project.name}" and will no longer have access to it. Your unfinished tasks are unassigned; your earlier contributions stay in the project.`))}</p>` +
-        (owner ? `<p>${esc(T('بما أنك صاحب المشروع، تنتقل ملكيته إلى أقدم عضو في الفريق.', 'As the project owner, the ownership passes to the earliest member of the team.'))}</p>` : '') +
-        `<p class="tm-dialog__muted">${esc(T('يمكنك الانضمام مجددًا برمز الدعوة إذا أرسله لك أحد أعضاء الفريق.', 'You can join again with the invitation code from a team member.'))}</p>`,
+      // QA 51: formal wording, without listing what happens to each item
+      body: `<p>${esc(T(`نود التنبيه إلى أن مغادرتك مشروع "${w.project.name}" تعني انتهاء وصولك إليه، مع بقاء ما أسهمت به سابقًا ضمن المشروع.`, `Please note that leaving the project "${w.project.name}" ends your access to it; your earlier contributions remain part of the project.`))}${owner ? ` ${esc(T('وبحكم أنك قائد الفريق، تنتقل قيادة المشروع إلى أقدم أعضائه.', 'As the team leader, the leadership passes to the earliest member of the team.'))}` : ''}</p>` +
+        `<p class="tm-dialog__muted">${esc(T('ويمكنك العودة إلى المشروع لاحقًا برمز الدعوة من أحد أعضاء الفريق.', 'You can return to the project later with an invitation code from a team member.'))}</p>`,
       actions: btnRow(T('إلغاء', 'Cancel'), 'ovLeaveOk', T('مغادرة المشروع', 'Leave the project')),
     });
     d.querySelector('#ovLeaveOk').addEventListener('click', (ev) => UI.busy(ev.currentTarget, async () => {
@@ -424,8 +428,10 @@
   function confirmDeleteProject() {
     const d = Dlg().open({
       image: 'assets/project-warning.png', tone: 'danger',
-      title: T('تأكيد حذف المشروع', 'Confirm project deletion'),
-      body: `<p>${esc(T(`سيُحذف مشروع "${w.project.name}" نهائيًا بجميع مراحله ومهامه وملفاته واجتماعاته وملاحظات المشرف، ولا يمكن التراجع عن هذا الإجراء. وسيُبلَّغ أعضاء الفريق بالحذف عبر البريد الإلكتروني.`, `The project "${w.project.name}" will be deleted permanently with all of its stages, tasks, files, meetings and supervisor feedback, and this action cannot be undone. The team members will be informed of the deletion by email.`))}</p>`,
+      title: T('حذف المشروع', 'Delete the project'),
+      // QA 51: formal wording, without listing the project's contents
+      body: `<p>${esc(T(`نود التنبيه إلى أن حذف مشروع "${w.project.name}" إجراء نهائي لا يمكن التراجع عنه، وسيُرسل إشعار بالحذف إلى أعضاء الفريق عبر البريد الإلكتروني.`, `Please note that deleting the project "${w.project.name}" is final and cannot be undone. The team members will be notified of the deletion by email.`))}</p>` +
+        `<p class="tm-dialog__muted">${esc(T('للمتابعة، سيُرسل رمز تحقق إلى بريدك الإلكتروني.', 'To continue, a verification code will be sent to your email.'))}</p>`,
       actions: btnRow(T('إلغاء', 'Cancel'), 'ovDeleteSend', T('متابعة الحذف', 'Continue')),
     });
     d.querySelector('#ovDeleteSend').addEventListener('click', (ev) => UI.busy(ev.currentTarget, async () => {
@@ -455,8 +461,8 @@
         catch (err) { errEl.textContent = err.code === 'DELETION_CODE_INVALID' ? T('الرمز غير صحيح أو انتهت صلاحيته.', 'The code is incorrect or has expired.') : Api.message(err); return; }
         S.invalidateProjects();
         Dlg().open({
-          locked: true, image: 'assets/account-goodbye.png', title: T('تم حذف المشروع بنجاح', 'Project deleted successfully'),
-          body: `<p>${esc(T(`حُذف مشروع "${w.project.name}" وجميع بياناته نهائيًا، وأُشعر أعضاء الفريق بذلك عبر البريد الإلكتروني.`, `The project "${w.project.name}" and all of its data have been deleted permanently, and the team members have been notified by email.`))}</p>`,
+          locked: true, image: 'assets/account-goodbye.png', title: T('تم حذف المشروع', 'Project deleted'),
+          body: `<p>${esc(T(`تم حذف مشروع "${w.project.name}" نهائيًا، وأُرسل إشعار بذلك إلى أعضاء الفريق.`, `The project "${w.project.name}" has been deleted permanently, and the team members have been notified.`))}</p>`,
           actions: `<a class="tm-dialog__btn tm-dialog__btn--primary" href="projects.html">${esc(T('العودة إلى المشاريع', 'Back to projects'))}</a>`,
         });
       });

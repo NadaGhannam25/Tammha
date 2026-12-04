@@ -15,6 +15,8 @@
   const Api = window.TammhaApi; const UI = window.TammhaUI; const S = window.TammhaSession; const D = window.TammhaDomain;
   const { T, L, esc } = UI;
   const $ = (id) => document.getElementById(id);
+  // QA 51: objectives as a list of points (one field per objective)
+  TammhaPoints.mount(document.getElementById('wizardProjectGoal'), { placeholder: T('اكتب هدفًا من أهداف المشروع', 'Write a project objective'), addLabel: T('إضافة هدف', 'Add an objective') });
   const list = document.querySelector('.projects-list');
   const STATUS_CLASS = { PLANNING: 'progress', IN_PROGRESS: 'progress', REVIEW: 'progress', COMPLETED: 'completed', ARCHIVED: 'archived' };
   let universities = [];
@@ -178,9 +180,9 @@
       need('wizardOrigin', T('اختر نوع المشروع', 'Select the project type'));
       need('wizardStartDate', T('تاريخ البدء مطلوب', 'Start date is required'));
       if (!blank('wizardStartDate') && !blank('wizardEndDate') && iso('wizardEndDate') <= iso('wizardStartDate')) mark('wizardEndDate', T('تاريخ الإنجاز يجب أن يكون بعد تاريخ البدء', 'The completion date must be after the start date'));
-      need('wizardProjectGoal', T('هدف المشروع مطلوب', 'Project objective is required'));
+      need('wizardProjectGoal', T('أضف هدفًا واحدًا على الأقل', 'Add at least one objective'));
       // the server keeps an objective up to 300 characters (a longer one used to reject all the details)
-      if ($('wizardProjectGoal').value.trim().length > 300) mark('wizardProjectGoal', T('هدف المشروع 300 حرف بحد أقصى', 'The project objective is up to 300 characters'));
+      if ($('wizardProjectGoal').value.split('\n').some((g) => g.length > 300)) mark('wizardProjectGoal', T('كل هدف 300 حرف بحد أقصى', 'Each objective is up to 300 characters'));
       need('wizardProjectAbout', T('نبذة المشروع مطلوبة', 'Project overview is required'));
     }
     if (n === 2) {
@@ -224,7 +226,7 @@
   };
   function resetWizard() {
     createdProjectId = null; step = 1; hideAlert();
-    $('projectWizardForm').reset();
+    $('projectWizardForm').reset(); $('wizardProjectGoal').value = '';
     ['wizardStartDate', 'wizardEndDate'].forEach((id) => { delete $(id).dataset.iso; });
     ['teamInviteChips', 'supervisorInviteChips'].forEach((id) => { $(id).innerHTML = ''; });
     document.querySelectorAll('#projectWizardForm .field-error').forEach((el) => { el.hidden = true; el.textContent = ''; });
@@ -328,7 +330,7 @@
       }
       const pid = w.project.id; const teamId = w.team.id;
       const run = async (label, fn) => { try { await fn(); return true; } catch (err) { problems.push(`${label}: ${Api.message(err)}`); return false; } };
-      const details = { overview: $('wizardProjectAbout').value.trim(), objectives: [$('wizardProjectGoal').value.trim()], category: $('wizardCategory').value, origin: $('wizardOrigin').value, expectedCompletionDate: end || undefined };
+      const details = { overview: $('wizardProjectAbout').value.trim(), objectives: $('wizardProjectGoal').value.split('\n').filter(Boolean), category: $('wizardCategory').value, origin: $('wizardOrigin').value, expectedCompletionDate: end || undefined };
       if (wizardImage) details.thumbnail = wizardImage;
       // the details are saved together; if the server refuses them, each one is saved on its own so
       // one value it does not accept (a long objective, an image) never loses the others

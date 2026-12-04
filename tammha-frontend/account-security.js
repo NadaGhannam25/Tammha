@@ -103,7 +103,7 @@
         Api.clearSession();
         openDialog({
           locked: true, image: 'assets/account-goodbye.png', title: T('تم حذف حسابك', 'Your account has been deleted'),
-          body: `<p>${esc(T('شكرًا لأنك كنت جزءًا من تمّمها. تم حذف حسابك وبياناتك الشخصية.', 'Thank you for being part of Tammha. Your account and personal data have been deleted.'))}</p><p>${esc(T('فريق تممها يتمنى لك كل التوفيق في مشروعك ومسيرتك.', 'The Tammha team wishes you every success in your project and your journey.'))}</p>`,
+          body: `<p>${esc(T('شكرًا لأنك كنت جزءًا من تممها. تم حذف حسابك وبياناتك الشخصية.', 'Thank you for being part of Tammha. Your account and personal data have been deleted.'))}</p><p>${esc(T('فريق تممها يتمنى لك كل التوفيق في مشروعك ومسيرتك.', 'The Tammha team wishes you every success in your project and your journey.'))}</p>`,
           actions: `<a class="tm-dialog__btn tm-dialog__btn--primary" href="index.html">${esc(T('العودة إلى الصفحة الرئيسية', 'Back to the home page'))}</a>`,
         });
       });
