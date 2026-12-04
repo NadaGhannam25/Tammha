@@ -25,9 +25,10 @@
   function action(m) {
     if (m.status === 'CANCELLED') return `<span class="app-chip app-chip--muted">${esc(T('ملغى', 'Cancelled'))}</span>`;
     if (isPast(m)) return `<button class="meeting-action-button meeting-action-button--notes" data-notes="${esc(m.id)}" type="button">${esc(T('التفاصيل', 'Details'))}</button>`;
-    const cancel = m.canManage ? `<button class="meeting-cancel-btn" data-cancel="${esc(m.id)}" type="button" title="${esc(T('إلغاء الاجتماع', 'Cancel meeting'))}" aria-label="${esc(T('إلغاء الاجتماع', 'Cancel meeting'))}"><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"></circle><path d="m9 9 6 6m0-6-6 6"></path></svg></button>` : '';
+    // organiser / supervisor: edit (pencil) and cancel (x), square buttons like the supervisor's
+    const cancel = m.canManage ? `<span class="meeting-row-tools"><button class="meeting-icon-btn" data-edit="${esc(m.id)}" type="button" title="${esc(T('تعديل الاجتماع', 'Edit meeting'))}" aria-label="${esc(T('تعديل الاجتماع', 'Edit meeting'))}"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16v4Z"></path></svg></button><button class="meeting-icon-btn meeting-icon-btn--danger" data-cancel="${esc(m.id)}" type="button" title="${esc(T('إلغاء الاجتماع', 'Cancel meeting'))}" aria-label="${esc(T('إلغاء الاجتماع', 'Cancel meeting'))}"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"></path></svg></button></span>` : '';
     if (m.join?.isOpen && m.isParticipant) return `<a class="meeting-action-button meeting-action-button--join" href="meeting-prejoin.html?id=${encodeURIComponent(m.id)}">${esc(T('انضمام', 'Join'))}</a>${cancel}`;
-    return `<span class="app-chip app-chip--muted" title="${esc(T('يُفتح الدخول قبل الموعد بقليل', 'Opens shortly before the start'))}">${esc(T(`يُفتح ${UI.fmtTime(m.join?.opensAt)}`, `Opens ${UI.fmtTime(m.join?.opensAt)}`))}</span>${cancel}`;
+    return `<span class="app-chip app-chip--muted meeting-opens" title="${esc(T('يُفتح الدخول قبل الموعد بنصف ساعة', 'Opens half an hour before the start'))}">${esc(T(`يُفتح ${UI.fmtTime(m.join?.opensAt)}`, `Opens ${UI.fmtTime(m.join?.opensAt)}`))}</span>${cancel}`;
   }
   function render() {
     list.querySelectorAll('.meeting-list-card, .app-state').forEach((n) => n.remove());
@@ -70,8 +71,10 @@
   }));
   list.addEventListener('click', (e) => {
     const c = e.target.closest('[data-cancel]');
-    if (c && window.confirm(T('إلغاء هذا الاجتماع؟ يُبلَّغ المدعوون بالإلغاء.', 'Cancel this meeting? The participants are notified.'))) UI.busy(c, async () => { await Api.post(`/meetings/${c.dataset.cancel}/cancel`, {}); await load(); });
+    if (c) UI.confirm({ title: T('إلغاء الاجتماع', 'Cancel the meeting'), text: T('هل أنت متأكد من إلغاء هذا الاجتماع؟ يُبلَّغ المدعوون بالإلغاء.', 'Are you sure you want to cancel this meeting? The participants are notified.'), ok: T('نعم، ألغِ الاجتماع', 'Yes, cancel it') })
+      .then((ok) => { if (ok) UI.busy(c, async () => { await Api.post(`/meetings/${c.dataset.cancel}/cancel`, {}); await load(); }); });
     const n = e.target.closest('[data-notes]'); if (n) openNotes(meetings.find((m) => m.id === n.dataset.notes));
+    const ed = e.target.closest('[data-edit]'); if (ed) showModal(meetings.find((m) => m.id === ed.dataset.edit));
   });
 
   // ----- schedule -----
@@ -83,8 +86,10 @@
     return peopleCache.get(pid);
   };
   const modal = $('meetingModal'); const form = $('meetingForm');
+  let editing = null; // the meeting being edited (null = a new one)
   async function fillParticipants() {
     const box = $('meetingCreateParticipants'); box.innerHTML = '';
+    const chosen = editing ? new Set((editing.participants || []).map((p) => p.user && p.user.id)) : null;
     const pid = $('meetingCreateProject').value; if (!pid) return;
     try {
       const w = await projectPeople(pid);
@@ -94,12 +99,29 @@
       const people = [...sup, S.user, ...(w.team?.members || []).map((m) => m.user || m)];
       const supIds = new Set(sup.map((u) => u && (u.id || u.userId)));
       const unique = [...new Map(people.filter((u) => u && (u.id || u.userId)).map((u) => [u.id || u.userId, u])).values()];
-      box.innerHTML = unique.map((u) => { const id = u.id || u.userId; const isSup = supIds.has(id) && id !== S.user.id; return `<label class="meeting-participants__item"><input type="checkbox" value="${esc(id)}" ${isSup ? '' : 'checked'} ${id === S.user.id ? 'disabled' : ''}/><span>${esc(UI.personName(u))}</span></label>`; }).join('');
+      box.innerHTML = unique.map((u) => { const id = u.id || u.userId; const isSup = supIds.has(id) && id !== S.user.id; const on = chosen ? chosen.has(id) : !isSup; return `<label class="meeting-participants__item"><input type="checkbox" value="${esc(id)}" ${on ? 'checked' : ''} ${id === S.user.id ? 'disabled' : ''}/><span>${esc(UI.personName(u))}</span></label>`; }).join('');
     } catch (err) { box.textContent = Api.message(err); }
   }
-  const showModal = () => { modal.hidden = false; $('meetingCreateError').textContent = ''; fillParticipants(); };
-  const hideModal = () => { modal.hidden = true; form.reset(); };
-  $('openMeetingModal').addEventListener('click', showModal);
+  const pad = (n) => String(n).padStart(2, '0');
+  function showModal(m) {
+    editing = m && m.id ? m : null;
+    const heading = $('meetingModalTitle'); const submit = form.querySelector('[type="submit"]');
+    heading.textContent = editing ? T('تعديل الاجتماع', 'Edit meeting') : T('إنشاء اجتماع', 'New meeting');
+    submit.textContent = editing ? T('حفظ التعديلات', 'Save changes') : T('إنشاء الاجتماع', 'Create meeting');
+    const proj = $('meetingCreateProject'); proj.disabled = !!editing; // the project of a meeting cannot change
+    if (editing) {
+      const d = new Date(editing.scheduledAt);
+      proj.value = editing.projectId;
+      $('meetingCreateTitle').value = editing.title || '';
+      $('meetingCreateGoals').value = editing.description || '';
+      const date = $('meetingCreateDate'); date.dataset.iso = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; date.value = UI.fmtDate(editing.scheduledAt);
+      const time = $('meetingCreateTime'); time.dataset.time = `${pad(d.getHours())}:${pad(d.getMinutes())}`; time.value = UI.fmtTime(editing.scheduledAt);
+      $('meetingCreateDuration').value = String(editing.durationMinutes || 60);
+    }
+    modal.hidden = false; $('meetingCreateError').textContent = ''; fillParticipants();
+  }
+  const hideModal = () => { modal.hidden = true; form.reset(); editing = null; $('meetingCreateProject').disabled = false; };
+  $('openMeetingModal').addEventListener('click', () => showModal(null));
   $('closeMeetingModal').addEventListener('click', hideModal); $('cancelMeetingModal').addEventListener('click', hideModal);
   modal.addEventListener('click', (e) => { if (e.target === modal) hideModal(); });
   $('meetingCreateProject').addEventListener('change', fillParticipants);
@@ -114,11 +136,19 @@
     if (!date || !time) { err.textContent = T('حدّد التاريخ والوقت.', 'Choose the date and time.'); return; }
     let when = new Date(`${date}T${time.slice(0, 5)}:00`);
     // the current minute counts as "now" (the meeting can be joined at once)
-    if (isNaN(when) || when.getTime() < Date.now() - 60_000) { err.textContent = T('اختر موعدًا لاحقًا.', 'Choose a time in the future.'); return; }
-    if (when.getTime() < Date.now() + 5000) when = new Date(Date.now() + 5000);
+    const sameTime = editing && when.getTime() === new Date(editing.scheduledAt).getTime();
+    if (!sameTime && (isNaN(when) || when.getTime() < Date.now() - 60_000)) { err.textContent = T('اختر موعدًا لاحقًا.', 'Choose a time in the future.'); return; }
+    if (!sameTime && when.getTime() < Date.now() + 5000) when = new Date(Date.now() + 5000);
     const ids = [...$('meetingCreateParticipants').querySelectorAll('input:checked:not(:disabled)')].map((i) => i.value);
     UI.busy(form.querySelector('[type="submit"]'), async () => {
       try {
+        if (editing) {
+          const body = { title, description: $('meetingCreateGoals').value.trim(), durationMinutes: Number($('meetingCreateDuration').value), participantIds: ids };
+          if (!sameTime) body.scheduledAt = when.toISOString();
+          await Api.patch(`/meetings/${editing.id}`, body);
+          hideModal(); UI.toast(T('حُفظت تعديلات الاجتماع وأُبلغ المدعوون.', 'The meeting was updated and the participants were notified.'), 'success');
+          load(); return;
+        }
         const payload = { projectId: $('meetingCreateProject').value, title, description: $('meetingCreateGoals').value.trim() || undefined, scheduledAt: when.toISOString(), durationMinutes: Number($('meetingCreateDuration').value) };
         if (ids.length) payload.participantIds = ids;
         const created = await Api.post('/meetings', payload);

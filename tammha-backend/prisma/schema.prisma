@@ -586,6 +586,7 @@ model Milestone {
   createdBy User    @relation("createdBy", fields: [createdById], references: [id])
   tasks     Task[]
   feedbacks Feedback[]
+  documents Document[]
 
   // P06: milestones are always listed per project, ordered by due date
   @@index([projectId, dueDate])
@@ -619,6 +620,11 @@ model Task {
   estimatedDays  Int?
   /// "<aiRequestId>:<suggestionId>" — the same suggestion can never become two tasks
   sourceKey      String?    @unique
+  // QA 41: the team asks the supervisor to review the task's files; the supervisor approves one
+  reviewNote          String?
+  reviewRequestedAt   DateTime?
+  reviewRequestedById String?
+  reviewApprovedAt    DateTime?
   createdAt      DateTime   @default(now())
   updatedAt      DateTime   @updatedAt
 
@@ -683,16 +689,20 @@ model Document {
   // default stays SUBMITTED for compatibility: the API always sets the status explicitly.
   reviewStatus          SubmissionStatus @default(SUBMITTED)
   reviewStatusUpdatedAt DateTime?
+  /// QA 42: the project stage this file belongs to (chosen when uploading)
+  milestoneId           String?
   createdAt             DateTime         @default(now())
   updatedAt             DateTime         @updatedAt
 
   // Relations
   project    Project           @relation(fields: [projectId], references: [id], onDelete: Cascade)
   uploadedBy User              @relation("uploadedBy", fields: [uploadedById], references: [id])
+  milestone  Milestone?        @relation(fields: [milestoneId], references: [id], onDelete: SetNull)
   versions   DocumentVersion[]
   feedbacks  Feedback[]
 
   @@index([projectId, reviewStatus])
+  @@index([milestoneId])
   @@map("documents")
 }
 
@@ -755,6 +765,8 @@ model Attachment {
   fileUrl   String
   fileName  String
   fileSize  Int
+  /// QA 41: the file the supervisor approved for the task (at most one per task)
+  approvedAt DateTime?
   createdAt DateTime @default(now())
 
   task Task @relation(fields: [taskId], references: [id], onDelete: Cascade)

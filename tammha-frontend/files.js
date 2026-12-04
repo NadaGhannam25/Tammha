@@ -19,11 +19,12 @@
     tableBody.innerHTML = files.map((d) => {
       const name = d.fileName || d.title;
       return `<div class="project-files-row" data-doc="${esc(d.id)}" role="row">
-        <div class="file-name-cell" role="cell"><img alt="${esc(Docs.type(name))}" src="${Docs.icon(name)}"/><div><strong title="${esc(name)}">${esc(d.title)}</strong><small>${esc(name)} ${Docs.reviewChip(d.reviewStatus)}</small></div></div>
+        <div class="file-name-cell" role="cell"><img alt="${esc(Docs.docFormat(d))}" src="${Docs.docIcon(d)}"/><div><strong title="${esc(name)}">${esc(d.title)}</strong><small dir="auto">${esc(name)}</small></div></div>
         <span class="file-project" role="cell">${esc(names[d.projectId] || '')}</span>
-        <span class="file-type" role="cell">${esc(Docs.type(name))}</span>
+        <span class="file-type" role="cell">${esc(Docs.docType(d))}</span>
+        <span class="file-status" role="cell">${Docs.statusCell(d.reviewStatus)}</span>
         <span role="cell">${esc(UI.fmtDate(d.createdAt))}</span>
-        <span dir="ltr" role="cell">${esc(UI.fmtSize(d.fileSize))}</span>
+        <span dir="ltr" role="cell">${Docs.isLink(d) ? '—' : esc(UI.fmtSize(d.fileSize))}</span>
         <div role="cell"><div class="file-actions"><button aria-expanded="false" aria-haspopup="menu" aria-label="${esc(T('خيارات الملف', 'File options'))}" class="file-more" data-file-menu="g${esc(d.id)}" type="button">${ICON_MORE}</button>
           <div class="file-action-menu" data-file-menu-panel="g${esc(d.id)}" hidden role="menu">
             <button class="file-action-menu__item" data-file-action="view" role="menuitem" type="button">${ICON_VIEW}${esc(T('عرض الملف', 'View file'))}</button>
@@ -33,12 +34,12 @@
     cardsGrid.innerHTML = files.map((d) => {
       const name = d.fileName || d.title;
       return `<article class="file-card" data-doc="${esc(d.id)}" role="listitem">
-        <div class="file-card__head"><img alt="" class="file-card__icon" src="${Docs.icon(name)}"/><h3 class="file-card__name" title="${esc(name)}">${esc(d.title)}</h3></div>
+        <div class="file-card__head"><img alt="" class="file-card__icon" src="${Docs.docIcon(d)}"/><h3 class="file-card__name" title="${esc(name)}">${esc(d.title)}</h3></div>
         <dl class="file-card__meta">
           <div><dt>${esc(T('المشروع', 'Project'))}</dt><dd>${esc(names[d.projectId] || '')}</dd></div>
-          <div><dt>${esc(T('نوع الملف', 'File type'))}</dt><dd>${esc(Docs.type(name))}</dd></div>
+          <div><dt>${esc(T('نوع الملف', 'File type'))}</dt><dd>${esc(Docs.docType(d))}</dd></div>
           <div><dt>${esc(T('تاريخ الرفع', 'Upload date'))}</dt><dd>${esc(UI.fmtDate(d.createdAt))}</dd></div>
-          <div><dt>${esc(T('الحجم', 'Size'))}</dt><dd dir="ltr">${esc(UI.fmtSize(d.fileSize))}</dd></div>
+          <div><dt>${esc(T('الحجم', 'Size'))}</dt><dd dir="ltr">${Docs.isLink(d) ? '—' : esc(UI.fmtSize(d.fileSize))}</dd></div>
           <div class="file-card__meta-wide"><dt>${esc(T('تم الرفع بواسطة', 'Uploaded by'))}</dt><dd>${esc(UI.personName(d.uploadedBy))}</dd></div>
         </dl>
         <div class="file-card__actions"><button class="file-card__button" data-file-action="view" type="button">${ICON_VIEW}${esc(T('عرض', 'View'))}</button><button class="file-card__button" data-file-action="download" type="button">${ICON_DOWNLOAD}${esc(T('تنزيل', 'Download'))}</button></div>
@@ -65,12 +66,23 @@
 
   // ----- Search (title, file name, project, type or uploader) -----
   const searchInput = document.getElementById('allFilesSearch');
+  // ----- Project filter: only the files of the chosen project -----
+  const projectSelect = document.getElementById('allFilesProject');
+  projectSelect?.addEventListener('change', search);
+  function fillProjects() {
+    if (!projectSelect) return;
+    const used = new Set(files.map((d) => d.projectId));
+    const keep = projectSelect.value;
+    projectSelect.innerHTML = `<option value="">${esc(T('كل المشاريع', 'All projects'))}</option>` + Object.entries(names).filter(([id]) => used.has(id)).map(([id, n]) => `<option value="${esc(id)}">${esc(n)}</option>`).join('');
+    if (keep && used.has(keep)) projectSelect.value = keep;
+  }
   const empty = document.getElementById('allFilesEmpty');
   function search() {
     const query = (searchInput?.value || '').trim().toLowerCase(); let visible = 0;
+    const pid = projectSelect?.value || '';
     files.forEach((d) => {
       const hay = `${d.title} ${d.fileName} ${names[d.projectId] || ''} ${Docs.type(d.fileName)} ${UI.personName(d.uploadedBy)}`.toLowerCase();
-      const match = !query || hay.includes(query); if (match) visible += 1;
+      const match = (!pid || d.projectId === pid) && (!query || hay.includes(query)); if (match) visible += 1;
       document.querySelectorAll(`[data-doc="${CSS.escape(d.id)}"]`).forEach((el) => { el.hidden = !match; });
     });
     if (empty) { empty.hidden = !files.length || visible !== 0; }
@@ -97,7 +109,7 @@
         UI.state(cardsGrid, 'empty', emptyFiles);
         return;
       }
-      render();
+      fillProjects(); render();
     } catch (e) { UI.state(tableBody, 'error', { error: e, retry: load }); }
   }
   S.ready.then(load);

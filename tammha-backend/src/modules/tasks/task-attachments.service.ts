@@ -13,9 +13,15 @@ import {
   workspaceError,
 } from '@common/workspace/workspace-errors';
 import { fileNameFromStoragePath } from '@modules/documents/document-files';
+import { NotificationType } from '@prisma/client';
+import { NotificationsService } from '@modules/notifications/notifications.service';
+import { displayName } from '@modules/users/account.service';
 import {
   AddTaskAttachmentDto,
+  ApproveTaskFileDto,
+  RequestTaskReviewDto,
   TaskAttachmentViewDto,
+  TaskReviewViewDto,
 } from './dto/task-attachment.dto';
 
 /** An attachment row points to a project file: fileUrl = "document:<documentId>". */
@@ -32,6 +38,7 @@ export class TaskAttachmentsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly access: WorkspaceAccessService,
+    private readonly notifications: NotificationsService,
   ) {}
 
   async list(user: AuthUser, taskId: string): Promise<TaskAttachmentViewDto[]> {
@@ -133,16 +140,177 @@ export class TaskAttachmentsService {
           title: doc.title,
           fileName: fileNameFromStoragePath(doc.fileUrl) || r.fileName,
           fileSize: doc.fileSize,
+          approved: !!r.approvedAt,
           createdAt: r.createdAt,
         },
       ];
     });
   }
 
+  // ==========================================================
+  // QA 41: supervisor review of the task's files
+  // ==========================================================
+
+  async review(user: AuthUser, taskId: string): Promise<TaskReviewViewDto> {
+    const task = await this.getTask(taskId);
+    await this.access.assertCanViewProject(user, task.projectId);
+    return this.reviewView(taskId);
+  }
+
+  /** Any student of the project sends the task's files to the supervisor with a message. */
+  async requestReview(
+    user: AuthUser,
+    taskId: string,
+    dto: RequestTaskReviewDto,
+  ): Promise<TaskReviewViewDto> {
+    const task = await this.getTask(taskId);
+    await this.access.assertStudentOfProject(user, task.projectId);
+    const files = await this.views(taskId, task.projectId);
+    if (!files.length) {
+      throw new BadRequestException({
+        code: 'TASK_REVIEW_NO_FILES',
+        message: 'Attach at least one file before asking for a review',
+      });
+    }
+    const supervisors = await this.access.getProjectSupervisorIds(
+      task.projectId,
+    );
+    if (!supervisors.length) {
+      throw new BadRequestException({
+        code: 'TASK_REVIEW_NO_SUPERVISOR',
+        message: 'The project has no supervisor yet',
+      });
+    }
+    const now = new Date();
+    await this.prisma.$transaction(async (tx) => {
+      await tx.attachment.updateMany({
+        where: { taskId },
+        data: { approvedAt: null },
+      });
+      await tx.task.update({
+        where: { id: taskId },
+        data: {
+          reviewNote: dto.note,
+          reviewRequestedAt: now,
+          reviewRequestedById: user.id,
+          reviewApprovedAt: null,
+        },
+        select: { id: true },
+      });
+      await this.notifications.notify(
+        supervisors,
+        {
+          type: NotificationType.TASK_UPDATED,
+          title: 'Task review requested',
+          message: `${displayName(user.firstName, user.lastName)} asked you to review the files of "${task.title}".`,
+          data: {
+            kind: 'task_review_requested',
+            taskId,
+            taskTitle: task.title,
+            projectId: task.projectId,
+          },
+          dedupeKey: `task-review:${taskId}:${now.getTime()}`,
+        },
+        tx,
+      );
+    });
+    return this.reviewView(taskId);
+  }
+
+  /** The project's supervisor approves one of the task's files (the best fit). */
+  async approveFile(
+    user: AuthUser,
+    taskId: string,
+    dto: ApproveTaskFileDto,
+  ): Promise<TaskReviewViewDto> {
+    const task = await this.getTask(taskId);
+    await this.access.assertSupervisorOfProject(user, task.projectId);
+    const files = await this.views(taskId, task.projectId);
+    if (!files.some((f) => f.id === dto.attachmentId)) {
+      throw new NotFoundException({
+        code: 'ATTACHMENT_NOT_FOUND',
+        message: 'Attachment not found',
+      });
+    }
+    const now = new Date();
+    await this.prisma.$transaction(async (tx) => {
+      await tx.attachment.updateMany({
+        where: { taskId },
+        data: { approvedAt: null },
+      });
+      await tx.attachment.update({
+        where: { id: dto.attachmentId },
+        data: { approvedAt: now },
+        select: { id: true },
+      });
+      await tx.task.update({
+        where: { id: taskId },
+        data: { reviewApprovedAt: now },
+        select: { id: true },
+      });
+      await this.notifications.notify(
+        await this.access.getTeamStudentIds(
+          (await this.access.getProjectOrThrow(task.projectId)).teamId,
+          tx,
+        ),
+        {
+          type: NotificationType.TASK_UPDATED,
+          title: 'File approved',
+          message: `${displayName(user.firstName, user.lastName)} approved a file of "${task.title}".`,
+          data: {
+            kind: 'task_file_approved',
+            taskId,
+            taskTitle: task.title,
+            projectId: task.projectId,
+          },
+          dedupeKey: `task-approved:${taskId}:${now.getTime()}`,
+        },
+        tx,
+      );
+    });
+    return this.reviewView(taskId);
+  }
+
+  private async reviewView(taskId: string): Promise<TaskReviewViewDto> {
+    const t = await this.prisma.task.findUnique({
+      where: { id: taskId },
+      select: {
+        reviewNote: true,
+        reviewRequestedAt: true,
+        reviewRequestedById: true,
+        reviewApprovedAt: true,
+      },
+    });
+    const by = t?.reviewRequestedById
+      ? await this.prisma.user.findUnique({
+          where: { id: t.reviewRequestedById },
+          select: { id: true, firstName: true, lastName: true },
+        })
+      : null;
+    const approved = t?.reviewApprovedAt
+      ? await this.prisma.attachment.findFirst({
+          where: { taskId, approvedAt: { not: null } },
+          select: { id: true },
+        })
+      : null;
+    return {
+      status: !t?.reviewRequestedAt
+        ? 'NONE'
+        : t.reviewApprovedAt
+          ? 'APPROVED'
+          : 'REQUESTED',
+      note: t?.reviewNote ?? null,
+      requestedAt: t?.reviewRequestedAt ?? null,
+      requestedBy: by,
+      approvedAt: t?.reviewApprovedAt ?? null,
+      approvedAttachmentId: approved?.id ?? null,
+    };
+  }
+
   private async getTask(taskId: string) {
     const task = await this.prisma.task.findUnique({
       where: { id: taskId },
-      select: { id: true, projectId: true, assignedToId: true },
+      select: { id: true, projectId: true, assignedToId: true, title: true },
     });
     if (!task) {
       throw new NotFoundException(

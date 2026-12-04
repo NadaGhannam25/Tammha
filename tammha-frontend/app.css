@@ -1559,3 +1559,175 @@ html body .lang-toggle.lang-toggle--short{min-width:46px;height:36px;padding:0 1
 @media(max-width:640px){.sv-page .sv-request--row{grid-template-columns:44px minmax(0,1fr)}.sv-page .sv-request--row .sv-request__actions{grid-column:1/-1;justify-content:stretch}.sv-page .sv-request--row .sv-request__actions .sv-btn{flex:1}}
 /* new note: red star on the required fields */
 #fbForm label.is-req>span:first-child::after{content:" *";color:#d92d20;font-weight:700}
+
+/* ===== QA review 41 ===== */
+/* projects: two cards per row, same card size */
+@media (min-width:760px){.projects-card .projects-list,.projects-list{grid-template-columns:repeat(2,minmax(0,460px))!important}}
+/* project overview: one gap everywhere; iPad: one column, the team first */
+.overview-layout{gap:16px}.overview-content{gap:16px}
+@media (max-width:1100px){
+  .overview-layout{grid-template-columns:1fr!important;direction:rtl}
+  .overview-layout>.overview-team{order:-1}.overview-content{order:0}
+  #ovTeam{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  #ovTeam>*{margin:0!important}
+}
+@media (max-width:560px){#ovTeam{grid-template-columns:1fr}}
+/* tasks project picker: the image fills a rounded box with a white frame, like the projects page */
+.tasks-pick__img.has-image{background-size:cover!important;background-position:center!important;border:4px solid #fff!important;box-shadow:0 0 0 1px #e3e9ee!important;border-radius:12px!important}
+.tasks-pick__item>*{border-inline:0!important}
+/* required fields */
+.req-star{color:#d93025;font-weight:700;margin-inline-start:3px}
+/* add file: upload a file or add a link */
+.file-kind{display:flex;gap:6px;background:#f1f5f8;border-radius:10px;padding:4px;margin-bottom:4px}
+.file-kind__tab{flex:1;height:36px;border:0;border-radius:8px;background:none;font:inherit;font-size:13px;font-weight:700;color:#5d6f7b;cursor:pointer}
+.file-kind__tab.is-active{background:#fff;color:#0a6fdc;box-shadow:0 1px 3px rgba(0,0,0,.08)}
+#newFileDrop[hidden],#newFileUrlWrap[hidden],#taskAttachSelect[hidden],#svNotesForm[hidden],#svNotesSaved[hidden]{display:none!important}
+#newFileUrl{direction:ltr;text-align:left}
+/* files table: type "تقرير | PDF" and a status column */
+.doc-status{font-size:12px;font-weight:700}
+.doc-status--waiting{color:#b7791f}.doc-status--action{color:#b42318}.doc-status--done{color:#16794a}.doc-status--none{color:#8a98a3;font-weight:500}
+.project-files-page .project-files-row{grid-template-columns:minmax(230px,2fr) minmax(72px,.65fr) minmax(130px,1.05fr) minmax(104px,.8fr) minmax(74px,.6fr) minmax(70px,.6fr) 64px}
+.project-files-table--global .project-files-row{grid-template-columns:minmax(220px,2fr) minmax(100px,.9fr) minmax(130px,1.05fr) minmax(104px,.8fr) minmax(90px,.75fr) minmax(64px,.5fr) 64px}
+@media(max-width:1050px){.project-files-page .project-files-row{grid-template-columns:minmax(200px,2fr) 70px 118px 96px 72px 64px 56px}.project-files-table--global .project-files-row{grid-template-columns:minmax(190px,2fr) 96px 118px 96px 90px 60px 56px}}
+.file-type{white-space:nowrap}
+/* small centred confirmation (no icons) */
+.app-confirm{position:fixed;inset:0;z-index:4000;display:grid;place-items:center;padding:16px;background:rgba(15,35,50,.35)}
+.app-confirm__box{width:min(380px,100%);background:#fff;border-radius:16px;padding:24px 24px 20px;box-shadow:0 20px 50px rgba(0,27,72,.18);text-align:center}
+.app-confirm__box h2{margin:0 0 8px;font-size:17px;color:#173d57}
+.app-confirm__box p{margin:0 0 20px;font-size:13.5px;color:#5d6f7b;line-height:1.7}
+.app-confirm__actions{display:flex;gap:10px;justify-content:center}
+.app-confirm__actions button{height:40px;min-width:110px;border-radius:10px;font:inherit;font-weight:700;font-size:13.5px;cursor:pointer;border:1px solid #d8e1e7;background:#fff;color:#173d57}
+.app-confirm__ok{background:#0a85c2!important;border-color:#0a85c2!important;color:#fff!important}
+.app-confirm__ok.is-danger{background:#d93025!important;border-color:#d93025!important}
+/* supervisor review of a task's files */
+.task-file__ok{display:inline;margin-inline-start:6px;color:#16794a;font-size:12px;font-weight:700;background:none;box-shadow:none}
+.task-card__tag{color:#8a98a3;font-size:11.5px;font-weight:600}
+.task-review-card:empty{display:none}
+.task-review-card{margin-bottom:8px!important}
+.task-drawer__facts dd.is-waiting,#svTaskReview.is-waiting{color:#b7791f;font-weight:700}
+.task-drawer__facts dd.is-approved,#svTaskReview.is-approved{color:#16794a;font-weight:700}
+.task-review-req{display:grid;gap:6px;margin-top:12px}
+.task-review-req label{font-size:12.5px;font-weight:700;color:#4a5a66}
+.task-review-req textarea{width:100%;min-height:70px;border:1px solid #d8e1e7;border-radius:10px;padding:10px;font:inherit;font-size:13px;resize:vertical}
+.task-review-req textarea.is-invalid{border-color:#d93025}
+.task-review-btn{height:42px;border-radius:10px;border:1px solid #cfdde6;background:#fff;color:#0a6fdc;font:inherit;font-weight:700;font-size:13.5px;cursor:pointer}
+.task-review-btn:hover{border-color:#0a85c2}
+.sv-approve-file{height:30px;border-radius:8px;border:1px solid #bfe0ca;background:#fff;color:#16794a;font:inherit;font-size:12px;font-weight:700;padding:0 10px;cursor:pointer;white-space:nowrap;box-shadow:none}
+.sv-approve-file:hover{background:#f3fbf6}
+/* supervisor: stage column in the project tasks */
+.sv-tasks .sv-task-row{grid-template-columns:minmax(0,2.2fr) minmax(90px,1fr) minmax(110px,1fr) 80px 100px 120px 70px!important}
+.sv-task-stage{color:#0a6fdc;font-weight:700}
+.sv-notes-edit{margin-top:8px}
+/* meetings list: the cancel X sits centred beside the button */
+.meeting-list-card__action{display:flex!important;align-items:center!important;gap:8px}
+.meeting-list-card__action .meeting-cancel-btn{align-self:center;margin:0;vertical-align:middle}
+.meeting-list-card__action .meeting-cancel-btn svg{display:block}
+/* meeting room: the real visible height (iPad Safari bars), red error bar */
+.meeting-room-v42-shell{height:100vh;height:100dvh}
+.meeting-room-v42-toolbar{padding-bottom:env(safe-area-inset-bottom)}
+.room-error{background:#d93025!important;border-color:#d93025!important;color:#fff!important}
+.room-error__msg{display:grid;gap:2px}
+.room-error #roomErrorText{color:#fff;font-weight:700}
+.room-error #roomErrorCount{color:#fff;opacity:.92;font-size:12.5px}
+.room-error #roomBack{background:#fff!important;color:#d93025!important;border-color:#fff!important;margin-inline-start:auto}
+.prejoin-v43-toggle-icon{flex:none}
+.task-review-req[hidden]{display:none!important}
+#fbForm label[hidden]{display:none!important}
+
+/* ===== QA review 42 (supervisor pages) ===== */
+/* white cards with a title on every project tab and on the reviews page */
+#svTabPanel>.sv-tab-card+.sv-tab-card{margin-top:16px}
+.sv-reviews-card #svReviewTable>.sv-table,.sv-reviews-card #svReviewTable>.sv-empty{border:1px solid #edf1f3;border-radius:12px}
+.sv-stage-select{display:flex;align-items:center;gap:10px;font-size:12.5px;font-weight:700;color:#4a5a66;white-space:nowrap}
+.sv-stage-select select{height:40px;min-width:170px;border:1px solid #d8e1e7;border-radius:10px;padding:0 12px;font:inherit;font-size:13px;background:#fff;color:#173d57}
+/* files: the stage column */
+.sv-page .sv-row--files{grid-template-columns:minmax(0,2fr) minmax(0,1fr) minmax(90px,.8fr) 120px 130px 90px!important}
+.sv-page .sv-row--files-p{grid-template-columns:minmax(0,2fr) minmax(0,.9fr) minmax(0,1fr) minmax(90px,.8fr) 120px 130px 90px!important}
+.sv-file-stage{color:#0a6fdc;font-weight:700}
+.sv-review--none{color:#8a98a3;font-weight:500;background:none!important;border:0!important}
+/* the task drawer: the file name under its title, a thin grey "open" and a full green "approve" */
+#svTaskFiles .task-file{display:flex;align-items:center;gap:10px}
+#svTaskFiles .task-file__name{flex:1;min-width:0;display:flex;flex-direction:column;align-items:flex-start;text-align:start;gap:2px}
+#svTaskFiles .task-file__name small{color:#8a98a3;font-size:11.5px;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.sv-file-btns{display:flex;align-items:center;gap:8px;flex:none}
+.sv-open-file{height:32px;border-radius:8px;border:1px solid #d8e1e7;background:#fff;color:#0a6fdc;font:inherit;font-size:12.5px;font-weight:700;padding:0 14px;cursor:pointer}
+.sv-open-file:hover{border-color:#b8c6cf}
+.sv-approve-file{display:inline-flex!important;align-items:center;height:32px!important;border-radius:8px!important;border:0!important;background:#1e9e5a!important;color:#fff!important;font:inherit;font-size:12.5px!important;font-weight:700!important;padding:0 14px!important;cursor:pointer;white-space:nowrap}
+.sv-approve-file:hover{background:#178a4d!important}
+.sv-approve-file.is-done{cursor:default}
+/* notes: the date at the top left */
+.sv-feed li{position:relative}
+.sv-feed__date{position:absolute;top:16px;inset-inline-end:18px;font-size:12px;color:#8a98a3}
+/* review drawer: "send a note only" with a thin grey border */
+.sv-btn--outline{border:1px solid #d8e1e7!important;background:#fff!important}
+/* overview: the academic supervisor, as on the student's page */
+.sv-supervisor-box{display:flex;flex-wrap:wrap;gap:24px 80px}
+.sv-supervisor-box h3{margin:0 0 6px;font-size:14px;color:#173d57}
+.sv-supervisor-box p{margin:0;font-size:13px}
+.sv-supervisor-box a{color:#0a6fdc;text-decoration:none}
+/* notifications: a sky bar and a sky icon with no circle around it, like the meetings rows */
+.sv-notifs li>a{position:relative;padding-inline-start:30px}
+.sv-notifs li>a::before{content:"";position:absolute;inset-inline-start:12px;top:14px;bottom:14px;width:4px;border-radius:4px;background:#7fb6ca}
+.sv-notifs .sv-agenda__icon,.sv-page .sv-notifs .is-unread .sv-agenda__icon,.sv-notifs .is-unread .sv-agenda__icon{background:none!important;border:0!important;box-shadow:none!important;border-radius:0!important;width:24px!important;height:24px!important;color:#7fb6ca!important}
+.sv-notifs .sv-agenda__icon svg{width:22px;height:22px;stroke:#7fb6ca!important}
+/* student files: the stage of a file (required when the project has stages) */
+#newFileStageWrap[hidden]{display:none!important}
+#newFileStage.is-invalid{border-color:#d93025!important}
+.file-review-optional{font-style:normal;font-weight:500;color:#6b7f8c}
+.project-files-page .project-files-row{grid-template-columns:minmax(210px,2fr) minmax(72px,.65fr) minmax(120px,1fr) minmax(86px,.75fr) minmax(100px,.8fr) minmax(74px,.6fr) minmax(64px,.5fr) 56px}
+.file-stage{color:#0a6fdc;font-weight:700;font-size:13px}
+@media(max-width:1050px){.project-files-page .project-files-row{grid-template-columns:minmax(180px,2fr) 70px 112px 84px 96px 72px 60px 52px}}
+.file-review-option strong>span{display:inline}
+/* QA 42b: a small down chevron in the file selects (the old one turned sideways in RTL) */
+.file-select::after{width:7px!important;height:7px!important;margin-block-start:-5px!important;border:0!important;border-right:1.8px solid #6b8594!important;border-bottom:1.8px solid #6b8594!important;transform:rotate(45deg)!important;inset-inline-end:16px!important}
+.file-review-optional{margin-inline-start:5px}
+/* the approve button: green outline; once approved: solid green */
+.sv-approve-file:not(.is-done){background:#fff!important;color:#1e9e5a!important;border:1.5px solid #1e9e5a!important}
+.sv-approve-file:not(.is-done):hover{background:#f1faf5!important}
+/* ===== QA review 43 ===== */
+/* student meetings: square edit / cancel buttons (like the supervisor's) and evenly spaced columns */
+.meeting-row-tools{display:inline-flex;align-items:center;gap:6px}
+.meeting-icon-btn{width:30px;height:30px;display:inline-grid;place-items:center;flex:none;padding:0;border:1px solid #dfe7eb;border-radius:8px;background:#fff;color:#4f6876;cursor:pointer}
+.meeting-icon-btn svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.meeting-icon-btn:hover,.meeting-icon-btn:focus-visible{border-color:#9fd3e8;color:#0b6e99}
+.meeting-icon-btn--danger:hover,.meeting-icon-btn--danger:focus-visible{border-color:#f1c2bd;color:#c4314b}
+@media (min-width:821px){
+  .meetings-list:not(.sv-meetings-list) .meeting-table-header,.meetings-list:not(.sv-meetings-list) .meeting-list-card--table{grid-template-columns:56px repeat(4,minmax(0,1fr)) minmax(196px,1.1fr)!important;column-gap:20px!important}
+}
+/* all files: project filter beside the view toggle */
+.files-project-filter{width:210px;flex:none}
+.files-project-filter select{height:40px;font-size:13px}
+.project-files-actions:has(.files-project-filter){display:flex;align-items:center;gap:12px}
+/* supervisor meetings: "opens 10:30" chip in place of "scheduled" */
+.sv-meeting-opens{white-space:nowrap}
+/* overview: «تعديل بيانات المشروع» and «مغادرة المشروع» side by side, «حذف المشروع» under them (same colours, smaller text) */
+.team-exit{display:grid!important;grid-template-columns:1fr 1fr;gap:8px!important}
+.team-exit .team-exit__btn{width:100%;min-width:0;margin:0!important;padding-inline:8px!important;font-size:12.5px!important;white-space:nowrap}
+.team-exit .team-exit__btn--danger,.team-exit:not(:has([data-leave])) .team-exit__btn,.team-exit:not(:has([data-edit-project])) .team-exit__btn{grid-column:1/-1}
+.team-exit:empty{display:none!important}
+.meetings-list:not(.sv-meetings-list) .meeting-list-card__action:has(.meeting-row-tools){justify-content:space-between!important}
+/* meetings before the start: «يُفتح 10:30 ص» as plain grey text, no grey background */
+.meeting-opens,.sv-meeting-opens{background:none!important;border:0!important;box-shadow:none!important;padding:0!important;color:#6b8594!important;font-size:12.5px!important;font-weight:600!important}
+/* overview (option B): summary strip on top; the project details panel moves into it */
+.overview-content{display:flex!important;flex-direction:column;gap:16px}
+.overview-content>*{margin:0!important}
+.overview-content>#ovSetup:empty,.overview-panel--details{display:none!important}
+#ovSupervision[hidden]{display:none!important}
+.ov-strip{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.ov-strip:empty{display:none}
+.ov-tile{min-width:0;display:flex;flex-direction:column;gap:4px;padding:14px 16px;background:#fff;border:1px solid #e6eef2;border-radius:16px}
+.ov-tile__label{font-size:12px;color:#6b8594}
+.ov-tile__value{font-size:14px;font-weight:700;color:#173a4d;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ov-tile__value.is-missing{color:#b26a00}
+.ov-tile__link{align-self:flex-start;max-width:100%;padding:0;border:0;background:none;font:inherit;font-size:12px;color:#0b6e99;text-decoration:underline;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#ovOverview{font-size:14px;line-height:1.9}
+@media (max-width:1100px){.ov-strip{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:560px){.ov-strip{grid-template-columns:1fr}}
+/* summary tiles: what is missing gets a solid blue button with white text */
+.ov-tile__btn{align-self:flex-start;display:inline-flex;align-items:center;gap:6px;margin-top:6px;padding:5px 12px;border:0;border-radius:8px;background:#008bbf;color:#fff!important;font:inherit;font-size:12.5px;font-weight:700;text-decoration:none!important;cursor:pointer;white-space:nowrap}
+.ov-tile__btn:hover,.ov-tile__btn:focus-visible{background:#0079a8}
+.ov-tile__btn svg{width:13px;height:13px;flex:none;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round}
+.ov-empty__btn{gap:6px}.ov-empty__btn svg{width:13px;height:13px;flex:none;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round}
+/* supervision request field: the placeholder «بريد المشرف الجامعي» sits on the right (the typed email stays left-to-right) */
+[dir="rtl"] #ovSupEmail:placeholder-shown{direction:rtl;text-align:right}
+[dir="rtl"] #ovSupEmail::placeholder{direction:rtl;text-align:right}

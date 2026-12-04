@@ -154,7 +154,7 @@
     const box = $('hbUniversityFile'); const uni = universities.find((u) => u.key === uniSelect.value);
     fillEditions(uni);
     if (uni && !uni.handbook) {
-      box.innerHTML = `<div class="hb-unavailable"><strong>${esc(T('الدليل غير متاح حاليًا', 'Handbook not available'))}</strong><p>${esc(T(`لم يُضف الدليل الرسمي لـ${uName(uni)} إلى المنصة بعد. يمكن رفعه من خيار "رفع دليل مخصص (PDF)".`, `The official handbook of ${uName(uni)} has not been added to the platform yet. You can upload it with "Upload a custom handbook (PDF)".`))}</p></div>`;
+      box.innerHTML = `<div class="hb-unavailable"><strong>${esc(T('لم يُضف الدليل بعد', 'Handbook not added yet'))}</strong><p>${esc(T(`لم يُضف الدليل الرسمي لـ${uName(uni)} إلى المنصة بعد. يمكن رفعه من خيار "رفع دليل مخصص (PDF)".`, `The official handbook of ${uName(uni)} has not been added to the platform yet. You can upload it with "Upload a custom handbook (PDF)".`))}</p></div>`;
       return;
     }
     box.innerHTML = '';
@@ -257,7 +257,7 @@
       </article>`).join('')}</div>`;
   }
   const panelHead = (title, text, end) => `<div class="hbv-panel-head"><div><h2>${esc(title)}</h2><p>${esc(text)}</p></div>${end || ''}</div>`;
-  const SUMMARY_HEAD = () => panelHead(T('ملخص الدليل', 'Handbook Summary'), T('أهم ما في الدليل في سبعة محاور، مع أرقام الصفحات.', 'The key points of the handbook in seven topics, with page numbers.'));
+  const SUMMARY_HEAD = () => panelHead(T('إنشاء ملخص الدليل', 'Create the handbook summary'), T('أهم ما في الدليل في سبعة محاور، مع أرقام الصفحات.', 'The key points of the handbook in seven topics, with page numbers.'));
   const TASKS_HEAD = (end) => panelHead(T('إنشاء مهام المشروع', 'Create project tasks'), T('مهام لكل مرحلة من مراحل مشروعك، من الدليل المعتمد. راجعها قبل إضافتها.', 'Tasks for every stage of your project, from the selected handbook. Review them before adding them.'), end);
   // "Create project tasks": the project is chosen first (nothing chosen = a clear message)
   let taskPick = '';

@@ -60,7 +60,7 @@
       // leave the project (not the last student) and, for the owner, delete it
       `<div class="team-exit">${canManage ? `<button class="team-exit__btn team-exit__btn--edit" type="button" data-edit-project>${esc(T('تعديل بيانات المشروع', 'Edit project details'))}</button>` : ''}${members.length > 1 ? `<button class="team-exit__btn" type="button" data-leave>${esc(T('مغادرة المشروع', 'Leave the project'))}</button>` : ''}${isOwner ? `<button class="team-exit__btn team-exit__btn--danger" type="button" data-delete-project>${esc(T('حذف المشروع', 'Delete the project'))}</button>` : ''}</div>`;
     if (canManage) loadSentInvitations();
-    renderSetup(); loadSupervision();
+    renderStrip({ cat, org, canManage }); renderSetup(); loadSupervision();
   }
 
   // the two leader options open one compact panel at a time under the team list
@@ -119,7 +119,7 @@
     missing.forEach((m) => { const k = SECTION_OF[m] || 'details'; (groups[k] = groups[k] || []).push(m); });
     // an empty-state card inside the section: what is missing, and the way to add it
     const ADD = {
-      idea: [T('أضف فكرة المشروع ليتعرّف عليها الفريق والمشرف.', 'Add the project idea for the team and the supervisor.'), 'idea'],
+      idea: [T('أضف نبذة عن المشروع ليتعرّف عليه الفريق والمشرف.', 'Add the project overview for the team and the supervisor.'), 'idea'],
       goals: [T('أضف أهداف المشروع، هدفًا في كل سطر.', 'Add the project objectives, one per line.'), 'goals'],
       details: [T('اختر تصنيف المشروع ونوعه.', 'Choose the project category and type.'), 'details'],
       supervisor: [T('أرسل طلب إشراف إلى مشرفك الأكاديمي من الحقل أدناه.', 'Send a supervision request to your academic supervisor below.')],
@@ -128,10 +128,11 @@
     const card = (k, codes) => {
       const [text, edit] = ADD[k] || [codes.map((c) => UI.setupRequirement(c)).join('، ')];
       const action = edit && canManage
-        ? `<button class="ov-empty__btn" type="button" data-edit-panel="${edit}">${esc(T('إضافة', 'Add'))}</button>`
+        ? `<button class="ov-empty__btn" type="button" data-edit-panel="${edit}"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"></path></svg><span>${esc(({ idea: T('إضافة النبذة', 'Add the overview'), goals: T('إضافة الأهداف', 'Add the objectives') })[edit] || T('إضافة', 'Add'))}</span></button>`
         : k === 'handbook' ? `<a class="ov-empty__btn" href="guide.html?project=${encodeURIComponent(w.id)}">${esc(T('اختيار الدليل', 'Choose'))}</a>` : '';
       return `<div class="ov-empty" role="note"><div class="ov-empty__body"><strong>${esc(T('لم يكتمل بعد', 'Not complete yet'))}</strong><span>${esc(text)}</span></div>${action}</div>`;
     };
+    delete groups.details; delete groups.handbook; // both show in the summary strip
     Object.entries(groups).forEach(([k, codes]) => {
       const el = SECTION_EL[k] && document.querySelector(SECTION_EL[k]);
       const h = el && el.querySelector('h2');
@@ -145,6 +146,28 @@
       const title = k === 'handbook' ? T('دليل المشروع', 'Project handbook') : T('بيانات المشروع', 'Project details');
       box.insertAdjacentHTML('beforeend', `<article class="overview-panel ov-missing"><h2>${esc(title)}</h2>${card(k, codes)}</article>`);
     });
+  }
+
+  // the summary strip at the top: category, type, supervisor and handbook, each in its tile;
+  // what is still missing shows in orange with the way to add it
+  function renderStrip({ cat, org, canManage }) {
+    const box = $('ovStrip'); if (!box) return;
+    const MISSING = T('لم يُحدَّد بعد', 'Not set yet');
+    const PLUS = '<svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"></path></svg>';
+    const edit = (label) => (canManage ? `<button class="ov-tile__btn" type="button" data-edit-project>${PLUS}<span>${esc(label)}</span></button>` : '');
+    const tile = (label, value, extra = '', missing = false) => `<div class="ov-tile"><span class="ov-tile__label">${esc(label)}</span><span class="ov-tile__value${missing ? ' is-missing' : ''}" title="${esc(value)}">${esc(value)}</span>${extra}</div>`;
+    const sup = ((w.supervisors || [])[0] || {}).user || (w.supervisors || [])[0];
+    const h = w.handbook || {}; const guideUrl = `guide.html?project=${encodeURIComponent(w.id)}`;
+    const guide = h.state === 'READY' ? tile(T('دليل المشروع', 'Project handbook'), h.title || T('تم اختياره', 'Chosen'), `<a class="ov-tile__link" href="${guideUrl}">${esc(T('عرض الدليل', 'View the handbook'))}</a>`)
+      : h.state === 'PROCESSING' ? tile(T('دليل المشروع', 'Project handbook'), T('قيد المعالجة', 'Processing'), '', true)
+      : tile(T('دليل المشروع', 'Project handbook'), h.state === 'FAILED' ? T('تعذّرت قراءته', 'Could not be read') : MISSING, `<a class="ov-tile__btn" href="${guideUrl}">${PLUS}<span>${esc(T('اختيار الدليل', 'Choose the handbook'))}</span></a>`, true);
+    box.innerHTML = tile(T('تصنيف المشروع', 'Project category'), cat || MISSING, cat ? '' : edit(T('إضافة التصنيف', 'Add the category')), !cat)
+      + tile(T('نوع المشروع', 'Project type'), org || MISSING, org ? '' : edit(T('إضافة النوع', 'Add the type')), !org)
+      + (sup ? tile(T('المشرف الأكاديمي', 'Academic supervisor'), UI.personName(sup), sup.email ? `<a class="ov-tile__link" dir="ltr" href="mailto:${esc(sup.email)}">${esc(sup.email)}</a>` : '')
+        : `<div class="ov-tile" id="ovSupTile"><span class="ov-tile__label">${esc(T('المشرف الأكاديمي', 'Academic supervisor'))}</span><span class="ov-tile__value is-missing">${esc(T('لا يوجد بعد', 'None yet'))}</span></div>`)
+      + guide;
+    // the supervisor section below stays only while there is no supervisor (it holds the request)
+    $('ovSupervision').hidden = !!sup;
   }
 
   async function loadSupervision() {
@@ -162,9 +185,10 @@
       const reqs = await Api.get(`/projects/${w.id}/supervision-requests`);
       const pending = (reqs || []).find((r) => r.status === 'PENDING');
       const rejected = (reqs || []).filter((r) => r.status === 'REJECTED');
+      const st = document.querySelector('#ovSupTile .ov-tile__value'); if (st && pending) st.textContent = T('بانتظار الرد', 'Awaiting reply');
       let html = pending ? `<p>${esc(T('طلب إشراف بانتظار الرد من', 'Supervision request waiting for'))} <strong>${esc(UI.personName(pending.supervisor))}</strong> ${isLeader ? `<button class="app-btn app-btn--ghost" type="button" data-cancel-request="${esc(pending.id)}">${esc(T('إلغاء الطلب', 'Cancel the request'))}</button>` : ''}</p>` : `<p class="app-muted">${esc(T('لا يوجد مشرف للمشروع بعد.', 'The project has no supervisor yet.'))}</p>`;
       if (rejected.length) html += `<p class="app-muted">${esc(T('اعتذر عن الإشراف:', 'Declined:'))} ${rejected.map((r) => esc(UI.personName(r.supervisor))).join('، ')}</p>`;
-      if (isLeader && !pending) html += `<form class="app-inline-form" id="ovSupForm"><input id="ovSupEmail" type="email" autocomplete="off" placeholder="${esc(T('البريد الجامعي للمشرف', "Supervisor's university email"))}" aria-label="${esc(T('البريد الجامعي للمشرف', "Supervisor's university email"))}"/><button class="app-btn app-btn--primary" type="submit">${esc(T('إرسال طلب إشراف', 'Send supervision request'))}</button></form>`;
+      if (isLeader && !pending) html += `<form class="app-inline-form" id="ovSupForm"><input id="ovSupEmail" type="email" autocomplete="off" placeholder="${esc(T('بريد المشرف الجامعي', "Supervisor's university email"))}" aria-label="${esc(T('بريد المشرف الجامعي', "Supervisor's university email"))}"/><button class="app-btn app-btn--primary" type="submit">${esc(T('إرسال طلب إشراف', 'Send supervision request'))}</button></form>`;
       body.innerHTML = html;
     } catch (e) { UI.state(body, 'error', { error: e }); }
   }
@@ -201,7 +225,7 @@
         .then(async () => { UI.toast(T('أُرسل طلب الإشراف.', 'Supervision request sent.'), 'success'); await reload(); })
         .catch((err) => {
           showErr(['USER_NOT_FOUND', 'USER_NOT_SUPERVISOR', 'SUPERVISOR_NOT_FOUND'].includes(err.code)
-            ? T('لا يوجد حساب مشرف بهذا البريد الإلكتروني.', 'There is no supervisor account with this email.')
+            ? T('لم يتم العثور على حساب مشرف بهذا البريد الإلكتروني. يُرجى التحقق منه وإعادة المحاولة.', 'No supervisor account was found with this email. Please check it and try again.')
             : err.code === 'VALIDATION_ERROR' || err.status === 400 && !err.code ? BAD : Api.message(err));
           input.focus();
         })
@@ -339,7 +363,7 @@
     target.hidden = true;
     panel.querySelector('.overview-editor')?.remove();
     panel.insertAdjacentHTML('beforeend', `<div class="overview-editor">
-      <textarea id="ovEdit_${kind}" rows="${kind === 'idea' ? 4 : 5}" maxlength="${kind === 'idea' ? 5000 : 3100}" placeholder="${esc(kind === 'idea' ? T('اكتب فكرة المشروع', 'Write the project idea') : T('هدف واحد في كل سطر', 'One objective per line'))}">${esc(value)}</textarea>
+      <textarea id="ovEdit_${kind}" rows="${kind === 'idea' ? 4 : 5}" maxlength="${kind === 'idea' ? 5000 : 3100}" placeholder="${esc(kind === 'idea' ? T('اكتب نبذة عن المشروع', 'Write the project overview') : T('هدف واحد في كل سطر', 'One objective per line'))}">${esc(value)}</textarea>
       ${kind === 'goals' ? `<small class="app-muted">${esc(T('اكتب كل هدف في سطر مستقل (حتى 10 أهداف).', 'Write each objective on its own line (up to 10).'))}</small>` : ''}
       <div class="overview-editor__actions"><button class="app-btn app-btn--primary" type="button" data-panel-save="${kind}">${esc(T('حفظ', 'Save'))}</button><button class="app-btn" type="button" data-panel-cancel="1">${esc(T('إلغاء', 'Cancel'))}</button></div></div>`);
     const ta = panel.querySelector('textarea'); ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length);
@@ -354,7 +378,7 @@
     const text = kind === 'details' ? '' : $(`ovEdit_${kind}`).value.trim();
     if (kind === 'details') { /* body is ready */ }
     else if (kind === 'idea') {
-      if (!text) { UI.toast(T('اكتب فكرة المشروع.', 'Write the project idea.'), 'error'); return; }
+      if (!text) { UI.toast(T('اكتب نبذة عن المشروع.', 'Write the project overview.'), 'error'); return; }
       body = { overview: text };
     } else {
       const list = text.split(/\n+/).map((x) => x.replace(/^[\s\-•*\d.)]+/, '').trim()).filter(Boolean);

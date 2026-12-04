@@ -1,6 +1,13 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
-import { IsBoolean, IsNotEmpty, IsOptional, IsString } from 'class-validator';
+import {
+  IsBoolean,
+  IsNotEmpty,
+  IsOptional,
+  IsString,
+  Matches,
+  MaxLength,
+} from 'class-validator';
 import { Trim } from '@common/utils/trim.transform';
 import { CreateDocumentDto } from './create-document.dto';
 
@@ -24,6 +31,16 @@ export class UploadDocumentDto extends CreateDocumentDto {
   @Transform(({ value }) => parseBool(value))
   @IsBoolean()
   submitForReview?: boolean;
+
+  @ApiPropertyOptional({
+    description:
+      'QA 42: the project stage (milestone id) this file belongs to. It must be a stage of the same project.',
+  })
+  @IsOptional()
+  @Transform(({ value }) => (value === '' ? undefined : value))
+  @IsString()
+  @MaxLength(64)
+  milestoneId?: string;
 }
 
 /** Multipart text fields of POST /documents/:id/versions (optional). */
@@ -48,4 +65,20 @@ function parseBool(value: unknown): unknown {
     if (/^(false|0|off|no|)$/i.test(value.trim())) return false;
   }
   return value;
+}
+
+/** JSON body of POST /documents/link (QA 41: a link kept with the project files). */
+export class CreateLinkDocumentDto extends UploadDocumentDto {
+  @ApiProperty({
+    description: 'An http(s) address, e.g. a GitHub repository or a Figma file',
+    example: 'https://github.com/team/project',
+  })
+  @Trim()
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(2000)
+  @Matches(/^https?:\/\/[^\s]+$/i, {
+    message: 'url must start with http:// or https://',
+  })
+  url!: string;
 }

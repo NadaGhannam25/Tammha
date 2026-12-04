@@ -4,18 +4,18 @@
 <meta charset="utf-8">
 <script>/* Interface language (Arabic RTL / English LTR), set before the page draws. */try{if(localStorage.getItem('tammha-settings-language')==='en'){document.documentElement.lang='en';document.documentElement.dir='ltr';}}catch(e){}</script><meta name="viewport" content="width=device-width,initial-scale=1">
 <title data-en="Meeting">الاجتماع</title><link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32.png"/><link rel="icon" type="image/png" sizes="192x192" href="assets/favicon-192.png"/><link rel="apple-touch-icon" href="assets/apple-touch-icon.png"/>
-<link rel="stylesheet" href="style.css?v=qa40">
-<link rel="stylesheet" href="supervisor.css?v=qa40">
-<link href="ltr.css?v=qa40" rel="stylesheet"/>
-<link href="loader.css?v=qa40" rel="stylesheet"/>
-<script src="i18n-en.js?v=qa40"></script>
-<script src="i18n.js?v=qa40"></script>
-<script src="loader.js?v=qa40"></script>
-<script src="config.js?v=qa40"></script>
-<script src="api.js?v=qa40"></script>
-<script src="session.js?v=qa40"></script>
-<script src="domain.js?v=qa40"></script>
-<link href="app.css?v=qa40" rel="stylesheet"/>
+<link rel="stylesheet" href="style.css?v=qa43">
+<link rel="stylesheet" href="supervisor.css?v=qa43">
+<link href="ltr.css?v=qa43" rel="stylesheet"/>
+<link href="loader.css?v=qa43" rel="stylesheet"/>
+<script src="i18n-en.js?v=qa43"></script>
+<script src="i18n.js?v=qa43"></script>
+<script src="loader.js?v=qa43"></script>
+<script src="config.js?v=qa43"></script>
+<script src="api.js?v=qa43"></script>
+<script src="session.js?v=qa43"></script>
+<script src="domain.js?v=qa43"></script>
+<link href="app.css?v=qa43" rel="stylesheet"/>
 </head>
 <body class="meeting-room-page meeting-room-page--v42" data-app-role="ANY">
 <main class="meeting-room-v42-shell">
@@ -41,7 +41,7 @@
   <!-- Stage on the right; Chat / Participants panel opens on the left and the stage shrinks to make room. -->
   <div class="meeting-room-body" id="roomBody">
     <section class="meeting-room-v42-stage" id="roomStage"></section>
-    <div class="app-banner app-banner--error room-error" hidden id="roomError" role="alert"><span id="roomErrorText"></span> <button class="app-btn" id="roomRetry" type="button">إعادة الاتصال</button> <a class="app-btn app-btn--ghost" id="roomBack" href="meetings.html">العودة للاجتماعات</a></div>
+    <div class="app-banner app-banner--error room-error" hidden id="roomError" role="alert"><span class="room-error__msg"><b id="roomErrorText"></b><small id="roomErrorCount"></small></span> <a class="app-btn app-btn--ghost" id="roomBack" href="meetings.html" data-en="Back to meetings">العودة للاجتماعات</a></div>
 
     <aside aria-labelledby="roomSideTitle" class="room-side" hidden id="roomSide">
       <div class="room-side__head">
@@ -81,7 +81,7 @@
     </div>
   </div>
 </main>
-<script src="vendor/livekit-client/livekit-client.umd.js?v=qa40"></script>
-<script src="pages/meeting-room.js?v=qa40"></script>
+<script src="vendor/livekit-client/livekit-client.umd.js?v=qa43"></script>
+<script src="pages/meeting-room.js?v=qa43"></script>
 
 </body></html>

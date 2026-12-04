@@ -24,7 +24,21 @@
 
   const backPage = () => (S.user && S.user.role === 'SUPERVISOR' ? 'supervisor-meetings.html' : 'meetings.html');
   function conn(text, state) { const c = $('roomConn'); c.textContent = text; c.dataset.state = state === true ? 'ok' : state || 'pending'; }
-  function fail(text) { $('roomError').hidden = false; $('roomErrorText').textContent = text; conn(T('غير متصل', 'Not connected'), 'off'); }
+  // QA 41: a red bar for one minute, then back to the meetings page (no reconnect button)
+  let failTimer = 0;
+  function fail(text) {
+    $('roomError').hidden = false; $('roomErrorText').textContent = text; conn(T('غير متصل', 'Not connected'), 'off');
+    clearInterval(failTimer);
+    const until = Date.now() + 60000;
+    const tick = () => {
+      const s = Math.max(0, Math.ceil((until - Date.now()) / 1000));
+      $('roomErrorCount').textContent = T(`ستنتقل إلى صفحة الاجتماعات تلقائيًا خلال ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`, `You will return to the meetings page in ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`);
+      if (s <= 0) { clearInterval(failTimer); leaving = true; location.href = backPage(); }
+    };
+    tick(); failTimer = setInterval(tick, 1000);
+  }
+  const OPEN_FAILED = () => T('تعذّر فتح الاجتماع.', 'The meeting could not be opened.');
+  const TIME_OVER = () => T('انتهى وقت هذا الاجتماع.', 'This meeting has ended.');
   function roleOf(p) {
     try { const md = JSON.parse(p.metadata || '{}'); return md.role === 'SUPERVISOR' ? T('المشرف الأكاديمي', 'Academic supervisor') : T('عضو الفريق', 'Team member'); } catch (e) { return ''; }
   }
@@ -160,7 +174,7 @@
     if (!LK) { fail(T('تعذّر تحميل مكتبة الاجتماعات المرئية.', 'The video meeting library could not be loaded.')); return; }
     let token;
     try { token = await Api.post(`/meetings/${encodeURIComponent(id)}/token`, {}, { loader: { label: T('جارٍ تجهيز الاجتماع…', 'Preparing the meeting…') } }); }
-    catch (e) { fail(Api.message(e)); return; }
+    catch (e) { fail(e.code === 'MEETING_ENDED' ? TIME_OVER() : e.code === 'MEETING_NOT_OPEN_YET' || e.code === 'MEETING_CANCELLED' ? Api.message(e) : OPEN_FAILED()); return; }
     room = new LK.Room({ adaptiveStream: true, dynacast: true });
     const E = LK.RoomEvent;
     [E.ParticipantConnected, E.ParticipantDisconnected, E.TrackSubscribed, E.TrackUnsubscribed, E.TrackMuted, E.TrackUnmuted, E.LocalTrackPublished, E.LocalTrackUnpublished, E.ActiveSpeakersChanged].forEach((ev) => room.on(ev, render));
@@ -187,7 +201,7 @@
     } catch (e) {
       try { await room.disconnect(); } catch (x) { /* ignore */ }
       room = null;
-      fail(T('تعذّر الاتصال بخادم الاجتماعات. تحقق من الاتصال ثم أعد المحاولة.', 'Could not connect to the meeting server. Check the connection and try again.'));
+      fail(OPEN_FAILED());
       return;
     }
     conn(T('متصل', 'Connected'), true);
@@ -197,7 +211,12 @@
     if (prefs.mic) limit(room.localParticipant.setMicrophoneEnabled(true)).then(render, () => { UI.toast(T('تعذّر تشغيل الميكروفون. جرّب زر الميكروفون مرة أخرى.', 'The microphone could not be turned on. Try the microphone button again.'), 'error'); render(); });
     if (prefs.cam) limit(room.localParticipant.setCameraEnabled(true)).then(render, () => { UI.toast(T('تعذّر تشغيل الكاميرا. جرّب زر الكاميرا مرة أخرى.', 'The camera could not be turned on. Try the camera button again.'), 'error'); render(); });
     const started = Date.now(); clearInterval(timer);
-    timer = setInterval(() => { const s = Math.floor((Date.now() - started) / 1000); $('roomTime').textContent = `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`; }, 1000);
+    // QA 41: the meeting closes at its planned end: everyone leaves automatically
+    const endsAt = meeting && meeting.endsAt ? new Date(meeting.endsAt).getTime() : 0;
+    timer = setInterval(() => {
+      const s = Math.floor((Date.now() - started) / 1000); $('roomTime').textContent = `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
+      if (endsAt && Date.now() >= endsAt && !leaving) { clearInterval(timer); UI.toast(TIME_OVER()); leaving = true; setTimeout(() => { leaving = false; leave(); }, 1200); }
+    }, 1000);
   }
 
   // ----- toolbar -----
@@ -213,7 +232,6 @@
     render();
   }
   $('roomMic').onclick = () => toggle('mic'); $('roomCamera').onclick = () => toggle('cam'); $('roomShare').onclick = () => toggle('share');
-  $('roomRetry').onclick = () => connect();
   async function leave() {
     leaving = true;
     try { if (room) await room.disconnect(); } catch (e) { /* ignore */ }
@@ -275,12 +293,12 @@
   S.ready.then(async () => {
     $('roomBack').href = backPage();
     if (S.user.role === 'SUPERVISOR') document.body.classList.add('sv-meeting');
-    if (!id) { fail(T('لم يُحدد الاجتماع. افتحه من صفحة الاجتماعات.', 'No meeting was selected. Open it from the meetings page.')); $('roomRetry').hidden = true; return; }
+    if (!id) { fail(OPEN_FAILED()); return; }
     try {
       meeting = await Api.get(`/meetings/${encodeURIComponent(id)}`);
       $('roomTitle').textContent = meeting.title; document.title = meeting.title;
       $('endMeeting').hidden = !meeting.canManage; $('leaveMore').hidden = !meeting.canManage; $('leaveSplit').classList.toggle('has-menu', !!meeting.canManage);
-    } catch (e) { fail(Api.message(e)); $('roomRetry').hidden = true; return; }
+    } catch (e) { fail(OPEN_FAILED()); return; }
     connect();
   });
 })();

@@ -7,17 +7,17 @@
 <meta content="width=device-width, initial-scale=1.0" name="viewport"/>
 <meta content="تفاصيل مشروع تممها - المراحل" name="description"/>
 <title data-en="Project files">ملفات المشروع</title><link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32.png"/><link rel="icon" type="image/png" sizes="192x192" href="assets/favicon-192.png"/><link rel="apple-touch-icon" href="assets/apple-touch-icon.png"/>
-<link href="style.css?v=qa40" rel="stylesheet"/>
-<link href="ltr.css?v=qa40" rel="stylesheet"/>
-<link href="loader.css?v=qa40" rel="stylesheet"/>
-<script src="i18n-en.js?v=qa40"></script>
-<script src="i18n.js?v=qa40"></script>
-<script src="loader.js?v=qa40"></script>
-<script src="config.js?v=qa40"></script>
-<script src="api.js?v=qa40"></script>
-<script src="session.js?v=qa40"></script>
-<script src="domain.js?v=qa40"></script>
-<link href="app.css?v=qa40" rel="stylesheet"/>
+<link href="style.css?v=qa43" rel="stylesheet"/>
+<link href="ltr.css?v=qa43" rel="stylesheet"/>
+<link href="loader.css?v=qa43" rel="stylesheet"/>
+<script src="i18n-en.js?v=qa43"></script>
+<script src="i18n.js?v=qa43"></script>
+<script src="loader.js?v=qa43"></script>
+<script src="config.js?v=qa43"></script>
+<script src="api.js?v=qa43"></script>
+<script src="session.js?v=qa43"></script>
+<script src="domain.js?v=qa43"></script>
+<link href="app.css?v=qa43" rel="stylesheet"/>
 </head>
 <body class="project-files-page" data-app-role="STUDENT">
 <div class="app-shell">
@@ -118,7 +118,7 @@
 </div>
 <div class="project-files-table-wrap">
 <div aria-label="ملفات المشروع" class="project-files-table project-files-table--global" role="table">
-<div class="project-files-row project-files-row--head" role="row"><span role="columnheader" data-en="File name">اسم الملف</span><span role="columnheader" data-en="Uploaded by">رفعه</span><span role="columnheader" data-en="Type">النوع</span><span role="columnheader" data-en="Upload date">تاريخ الرفع</span><span role="columnheader" data-en="Size">الحجم</span><span role="columnheader" data-en="Actions">الإجراءات</span></div>
+<div class="project-files-row project-files-row--head" role="row"><span role="columnheader" data-en="File name">اسم الملف</span><span role="columnheader" data-en="Uploaded by">رفعه</span><span role="columnheader" data-en="Type">النوع</span><span role="columnheader" data-en="Stage">المرحلة</span><span role="columnheader" data-en="Status">الحالة</span><span role="columnheader" data-en="Upload date">تاريخ الرفع</span><span role="columnheader" data-en="Size">الحجم</span><span role="columnheader" data-en="Actions">الإجراءات</span></div>
 <div class="project-files-body" id="projectFilesBody"></div>
 </div>
 <div class="project-files-empty" hidden="" id="projectFilesEmpty">لا توجد ملفات مطابقة للبحث.</div>
@@ -129,10 +129,12 @@
 <button aria-label="إغلاق" class="file-modal__close" id="closeAddFileModal" type="button">×</button>
 <div class="file-modal__heading"><h2 id="addFileTitle">إضافة ملف</h2><p>أدخل اسم الملف ثم اختر الملف من جهازك.</p></div>
 <form class="file-modal__form" id="addFileForm" onsubmit="return false;">
-<label class="file-field" for="newFileName"><span>اسم الملف</span><input id="newFileName" maxlength="200" placeholder="مثال: خطة المشروع" required="" type="text"/></label>
-<label class="file-field" for="newFileCategory"><span>نوع المستند</span><span class="file-select"><select id="newFileCategory"></select></span></label>
-<label class="file-review-option" hidden id="newFileReviewWrap"><input id="newFileReview" type="checkbox"/><span><strong>إرسال الملف إلى المشرف للمراجعة</strong><small>اختياري. بدونه يُحفظ الملف ويظهر للفريق مباشرة دون حالة "بانتظار المراجعة".</small></span></label>
-<label class="file-drop-zone" for="newFileInput"><span class="file-drop-zone__icon">＋</span><strong>اختر الملف</strong><small id="newFileChosen">PDF أو Office أو TXT أو ملف آخر</small></label>
+<label class="file-field" for="newFileName"><span>اسم الملف<span class="req-star" aria-hidden="true">*</span></span><input id="newFileName" maxlength="200" placeholder="مثال: خطة المشروع" required="" type="text"/></label>
+<label class="file-field" for="newFileCategory"><span>نوع المستند<span class="req-star" aria-hidden="true">*</span></span><span class="file-select"><select id="newFileCategory"></select></span></label>
+<label class="file-field" for="newFileStage" hidden id="newFileStageWrap"><span data-en="Stage">المرحلة<span class="req-star" aria-hidden="true">*</span></span><span class="file-select"><select id="newFileStage"></select></span><small class="field-error" hidden id="newFileStageError" data-en="Choose the stage of the file">اختر المرحلة التابع لها الملف</small></label>
+<label class="file-field" for="newFileUrl" hidden id="newFileUrlWrap"><span>الرابط<span class="req-star" aria-hidden="true">*</span></span><input id="newFileUrl" dir="ltr" maxlength="2000" placeholder="https://" type="url"/></label>
+<label class="file-review-option" hidden id="newFileReviewWrap"><input id="newFileReview" type="checkbox"/><span><strong><span data-en="Send the file to the supervisor for review">إرسال الملف إلى المشرف للمراجعة</span> <em class="file-review-optional" data-en="(optional)">(اختياري)</em></strong><small data-en="If not selected, the file is saved and available to the team at once without the academic supervisor's review.">عند عدم تحديده يُحفظ الملف ويُتاح للفريق مباشرةً دون مراجعة المشرف الأكاديمي.</small></span></label>
+<label class="file-drop-zone" for="newFileInput" id="newFileDrop"><span class="file-drop-zone__icon">＋</span><strong>اختر الملف<span class="req-star" aria-hidden="true">*</span></strong><small id="newFileChosen">PDF أو Office أو TXT أو ملف آخر</small></label>
 <input hidden="" id="newFileInput" type="file"/>
 <p class="app-field-error" id="addFileError" role="alert"></p><div class="file-modal__actions"><button class="button-secondary" id="cancelAddFileModal" type="button">إلغاء</button><button class="button-primary" type="submit">إضافة</button></div>
 </form>
@@ -162,8 +164,8 @@
 <footer class="footer project-files-footer">جميع الحقوق محفوظة لتممها ©2026</footer>
 </main>
 </div>
-<script src="script.js?v=qa40"></script>
-<script src="pages/documents.js?v=qa40"></script>
-<script src="pages/project-files.js?v=qa40"></script>
+<script src="script.js?v=qa43"></script>
+<script src="pages/documents.js?v=qa43"></script>
+<script src="pages/project-files.js?v=qa43"></script>
 </body>
 </html>

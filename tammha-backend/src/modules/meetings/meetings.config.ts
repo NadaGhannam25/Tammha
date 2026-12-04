@@ -1,7 +1,7 @@
 /**
  * Meeting join window (P12). Optional settings, validated at startup.
  * A participant can get a LiveKit token from MEETING_JOIN_EARLY_MINUTES before the start
- * until MEETING_JOIN_GRACE_MINUTES after the planned end.
+ * until MEETING_JOIN_GRACE_MINUTES after the planned end (QA 41: 30 minutes before, no grace).
  */
 export interface MeetingSettings {
   joinEarlyMinutes: number;
@@ -9,8 +9,8 @@ export interface MeetingSettings {
 }
 
 export const MEETING_DEFAULTS: MeetingSettings = {
-  joinEarlyMinutes: 15,
-  joinGraceMinutes: 30,
+  joinEarlyMinutes: 30,
+  joinGraceMinutes: 0,
 };
 
 export const MEETING_LIMITS = {

@@ -5,18 +5,18 @@
 <script>/* Interface language (Arabic RTL / English LTR), set before the page draws. */try{if(localStorage.getItem('tammha-settings-language')==='en'){document.documentElement.lang='en';document.documentElement.dir='ltr';}}catch(e){}</script>
 <meta content="width=device-width, initial-scale=1.0" name="viewport"/>
 <title data-en="Project">المشروع</title><link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32.png"/><link rel="icon" type="image/png" sizes="192x192" href="assets/favicon-192.png"/><link rel="apple-touch-icon" href="assets/apple-touch-icon.png"/>
-<link href="style.css?v=qa40" rel="stylesheet"/>
-<link href="supervisor.css?v=qa40" rel="stylesheet"/>
-<link href="ltr.css?v=qa40" rel="stylesheet"/>
-<link href="loader.css?v=qa40" rel="stylesheet"/>
-<script src="i18n-en.js?v=qa40"></script>
-<script src="i18n.js?v=qa40"></script>
-<script src="loader.js?v=qa40"></script>
-<script src="config.js?v=qa40"></script>
-<script src="api.js?v=qa40"></script>
-<script src="session.js?v=qa40"></script>
-<script src="domain.js?v=qa40"></script>
-<link href="app.css?v=qa40" rel="stylesheet"/>
+<link href="style.css?v=qa43" rel="stylesheet"/>
+<link href="supervisor.css?v=qa43" rel="stylesheet"/>
+<link href="ltr.css?v=qa43" rel="stylesheet"/>
+<link href="loader.css?v=qa43" rel="stylesheet"/>
+<script src="i18n-en.js?v=qa43"></script>
+<script src="i18n.js?v=qa43"></script>
+<script src="loader.js?v=qa43"></script>
+<script src="config.js?v=qa43"></script>
+<script src="api.js?v=qa43"></script>
+<script src="session.js?v=qa43"></script>
+<script src="domain.js?v=qa43"></script>
+<link href="app.css?v=qa43" rel="stylesheet"/>
 </head>
 <body class="sv-page" data-sv-page="project" data-app-role="SUPERVISOR">
 <div class="app-shell">
@@ -47,7 +47,7 @@
 <button class="project-tab" data-tab="feedback" role="tab" type="button" data-en="Feedback">الملاحظات</button>
 <button class="project-tab" data-tab="meetings" role="tab" type="button" data-en="Meetings">الاجتماعات</button>
 </nav>
-<div class="sv-project-actions"><button class="sv-btn sv-btn--ghost" id="svAddFeedback" type="button" data-en="Add feedback">إضافة ملاحظة</button><a class="sv-btn sv-btn--ghost" id="svScheduleMeeting" href="supervisor-meetings.html" data-en="Schedule meeting">جدولة اجتماع</a><a class="sv-btn" id="svAskAi" href="supervisor-assistant.html" data-en="Ask the assistant">اسأل المساعد</a></div>
+
 </div>
 <section aria-live="polite" class="sv-tab-panel" id="svTabPanel"></section>
 <footer class="footer projects-footer" data-en="All rights reserved © Tammha 2026">جميع الحقوق محفوظة لتممها ©2026</footer>
@@ -119,7 +119,7 @@
 <form class="meeting-modal__form" id="fbForm" novalidate>
 <div class="meeting-create-grid">
 <label class="is-req"><span data-en="Project">المشروع</span><select id="fbProject"></select></label>
-<label class="is-req"><span data-en="About">تتعلق بـ</span><select id="fbScope"><option data-en="The whole project" value="PROJECT">المشروع كامل</option><option data-en="A stage" value="STAGE">مرحلة</option><option data-en="A task" value="TASK">مهمة</option><option data-en="A file" value="FILE">ملف</option></select></label>
+<label class="is-req"><span data-en="About">تتعلق بـ</span><select id="fbScope"><option data-en="A stage" value="STAGE">مرحلة</option><option data-en="A task" value="TASK">مهمة</option><option data-en="A file" value="FILE">ملف</option></select></label>
 <label class="is-req" hidden id="fbTargetWrap"><span id="fbTargetLabel">المهمة</span><select id="fbTarget"></select><small class="field-error" hidden id="fbTargetError"></small></label>
 <label class="meeting-create-full is-req"><span data-en="Feedback">الملاحظة</span><textarea id="fbText" rows="4"></textarea><small class="field-error" data-en="Write the feedback first" hidden id="fbTextError">اكتب الملاحظة أولًا</small></label>
 </div>
@@ -137,8 +137,8 @@
 </div>
 </div>
 
-<script src="script.js?v=qa40"></script>
-<script src="pages/documents.js?v=qa40"></script>
-<script src="supervisor.js?v=qa40"></script>
+<script src="script.js?v=qa43"></script>
+<script src="pages/documents.js?v=qa43"></script>
+<script src="supervisor.js?v=qa43"></script>
 </body>
 </html>

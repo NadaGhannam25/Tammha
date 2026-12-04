@@ -25,15 +25,17 @@
   function row(d) {
     const name = d.fileName || d.title;
     return `<div class="project-files-row" data-doc="${esc(d.id)}" data-file-name="${esc(`${d.title} ${name}`.toLowerCase())}" role="row">
-      <div class="file-name-cell" role="cell"><img alt="${esc(Docs.type(name))}" src="${Docs.icon(name)}"/><div><button class="pfile-row__open" type="button" data-doc-action="view"><strong title="${esc(name)}">${esc(d.title)}</strong></button><small>${esc(name)} · v${esc(d.currentVersion || 1)} ${Docs.reviewChip(d.reviewStatus)}</small></div></div>
+      <div class="file-name-cell" role="cell"><img alt="${esc(Docs.docFormat(d))}" src="${Docs.docIcon(d)}"/><div><button class="pfile-row__open" type="button" data-doc-action="view"><strong title="${esc(name)}">${esc(d.title)}</strong></button><small dir="auto">${Docs.isLink(d) ? esc(name) : `${esc(name)} · v${esc(d.currentVersion || 1)}`}</small></div></div>
       <span role="cell">${esc(UI.personName(d.uploadedBy))}</span>
-      <span class="file-type" role="cell">${esc(Docs.type(name))}</span>
+      <span class="file-type" role="cell">${esc(Docs.docType(d))}</span>
+      <span class="file-stage" role="cell">${esc(d.milestone ? d.milestone.title : '—')}</span>
+      <span class="file-status" role="cell">${Docs.statusCell(d.reviewStatus)}</span>
       <span role="cell">${esc(UI.fmtDate(d.createdAt))}</span>
-      <span dir="ltr" role="cell">${esc(UI.fmtSize(d.fileSize))}</span>
+      <span dir="ltr" role="cell">${Docs.isLink(d) ? '—' : esc(UI.fmtSize(d.fileSize))}</span>
       <div role="cell"><div class="file-actions"><button aria-expanded="false" aria-haspopup="menu" aria-label="${esc(T('خيارات الملف', 'File options'))}" class="file-more" data-file-menu="d${esc(d.id)}" type="button">${ICON_MORE}</button>
         <div class="file-action-menu" data-file-menu-panel="d${esc(d.id)}" hidden role="menu">
-          <button class="file-action-menu__item" data-doc-action="view" role="menuitem" type="button">${esc(T('عرض الملف', 'View file'))}</button>
-          <button class="file-action-menu__item" data-doc-action="download" role="menuitem" type="button">${esc(T('تنزيل الملف', 'Download file'))}</button>
+          <button class="file-action-menu__item" data-doc-action="view" role="menuitem" type="button">${esc(Docs.isLink(d) ? T('فتح الرابط', 'Open link') : T('عرض الملف', 'View file'))}</button>
+          ${Docs.isLink(d) ? '' : `<button class="file-action-menu__item" data-doc-action="download" role="menuitem" type="button">${esc(T('تنزيل الملف', 'Download file'))}</button>`}
           ${canEdit(d) && d.reviewStatus === 'UPLOADED' && (w.supervisors || []).length ? `<button class="file-action-menu__item" data-doc-action="review" role="menuitem" type="button">${esc(T('إرسال للمراجعة', 'Send for review'))}</button>` : ''}
           ${canEdit(d) ? `<button class="file-action-menu__item" data-doc-action="delete" role="menuitem" type="button">${esc(T('حذف الملف', 'Delete file'))}</button>` : ''}
         </div></div></div>
@@ -62,28 +64,71 @@
     const a = b.dataset.docAction;
     if (a === 'view' || a === 'download') Docs.openDocument(d.id, a === 'download').catch((err) => UI.toast(Api.message(err), 'error'));
     if (a === 'review') UI.busy(b, async () => { await Api.post(`/documents/${encodeURIComponent(d.id)}/submit-for-review`, {}); UI.toast(T('أُرسل الملف إلى المشرف للمراجعة.', 'The file was sent to the supervisor for review.'), 'success'); load(); });
-    if (a === 'delete' && window.confirm(T(`حذف "${d.title}" وجميع إصداراته؟`, `Delete "${d.title}" and all its versions?`))) {
-      UI.busy(b, async () => { await Api.del(`/documents/${d.id}`); UI.toast(T('حُذف الملف.', 'File deleted.'), 'success'); load(); });
-    }
+    if (a === 'delete') UI.confirm({ title: T('حذف الملف', 'Delete the file'), text: T(`هل أنت متأكد من حذف الملف «${d.title}»؟ لا يمكن التراجع عن هذا الإجراء.`, `Are you sure you want to delete the file "${d.title}"? This cannot be undone.`) }).then((ok) => {
+      if (ok) UI.busy(b, async () => { await Api.del(`/documents/${d.id}`); UI.toast(T('حُذف الملف.', 'File deleted.'), 'success'); load(); });
+    });
   });
 
   // ----- upload -----
   const addModal = $('addFileModal'); const input = $('newFileInput'); const chosen = $('newFileChosen');
-  const open = () => { addModal.hidden = false; $('addFileError').textContent = ''; };
-  const close = () => { addModal.hidden = true; $('addFileForm').reset(); chosen.textContent = T('PDF أو Office أو TXT أو ملف آخر', 'PDF, Office, TXT or another file'); };
+  // QA 42: "رابط" is one of the document types: choosing it swaps the file box for a link field
+  let kind = 'file';
+  function setKind(k) {
+    kind = k;
+    $('newFileDrop').hidden = k !== 'file'; $('newFileUrlWrap').hidden = k !== 'link';
+    $('addFileError').textContent = '';
+  }
+  $('newFileCategory').addEventListener('change', () => setKind($('newFileCategory').value === 'LINK' ? 'link' : 'file'));
+  // "نوع المستند": the type, then the format of the chosen file ("تقرير | PDF")
+  function fillCategories() {
+    const sel = $('newFileCategory'); const keep = sel.value;
+    const f = input.files?.[0];
+    const format = f ? Docs.type(f.name) : '';
+    sel.innerHTML = Object.entries(Docs.CATEGORIES).map(([k, l]) => `<option value="${k}">${esc(format ? `${L(l)} | ${format}` : L(l))}</option>`).join('') + `<option value="LINK">${esc(T('رابط', 'Link'))}</option>`;
+    if (keep) sel.value = keep;
+  }
+  // QA 42: the stage of the file (required when the project has stages)
+  let stages = [];
+  async function loadStages() {
+    try { const r = await Api.get('/milestones', { query: { projectId: w.id, limit: 100 } }); stages = Array.isArray(r) ? r : r.items || []; } catch (e) { stages = []; }
+    $('newFileStage').innerHTML = `<option value="">${esc(T('اختر المرحلة', 'Choose the stage'))}</option>` + stages.map((m) => `<option value="${esc(m.id)}">${esc(m.title)}</option>`).join('');
+    $('newFileStageWrap').hidden = !stages.length;
+  }
+  $('newFileStage').addEventListener('change', () => { if ($('newFileStage').value) { $('newFileStage').classList.remove('is-invalid'); $('newFileStageError').hidden = true; } });
+  const stageOk = () => {
+    if ($('newFileStageWrap').hidden || $('newFileStage').value) return true;
+    $('newFileStage').classList.add('is-invalid'); $('newFileStageError').hidden = false; $('newFileStage').focus(); return false;
+  };
+  const open = () => { addModal.hidden = false; $('addFileError').textContent = ''; $('newFileStage').classList.remove('is-invalid'); $('newFileStageError').hidden = true; fillCategories(); $('newFileCategory').value = 'GENERAL'; setKind('file'); loadStages(); };
+  const close = () => { addModal.hidden = true; $('addFileForm').reset(); chosen.textContent = T('PDF أو Office أو TXT أو ملف آخر', 'PDF, Office, TXT or another file'); fillCategories(); };
   $('openAddFileModal').addEventListener('click', open);
   $('closeAddFileModal').addEventListener('click', close); $('cancelAddFileModal').addEventListener('click', close);
   addModal.addEventListener('click', (e) => { if (e.target === addModal) close(); });
-  input.addEventListener('change', () => { const f = input.files?.[0]; chosen.textContent = f ? `${f.name} · ${UI.fmtSize(f.size)}` : ''; if (f && !$('newFileName').value.trim()) $('newFileName').value = f.name.replace(/\.[^.]+$/, ''); });
-  $('newFileCategory').innerHTML = Object.entries(Docs.CATEGORIES).map(([k, l]) => `<option value="${k}">${esc(L(l))}</option>`).join('');
+  input.addEventListener('change', () => { const f = input.files?.[0]; chosen.textContent = f ? `${f.name} · ${UI.fmtSize(f.size)}` : ''; if (f && !$('newFileName').value.trim()) $('newFileName').value = f.name.replace(/\.[^.]+$/, ''); fillCategories(); });
+  fillCategories();
   $('addFileForm').addEventListener('submit', (e) => {
     e.preventDefault();
     const file = input.files?.[0]; const title = $('newFileName').value.trim();
     if (!title || title.length < 2) { $('addFileError').textContent = T('اكتب اسم الملف.', 'Enter the file name.'); return; }
+    if (!stageOk()) return;
+    const milestoneId = $('newFileStageWrap').hidden ? '' : $('newFileStage').value;
+    if (kind === 'link') {
+      const url = $('newFileUrl').value.trim();
+      if (!/^https?:\/\/\S+$/i.test(url)) { $('addFileError').textContent = T('اكتب رابطًا صحيحًا يبدأ بـ https://', 'Enter a valid link starting with https://'); $('newFileUrl').focus(); return; }
+      const reviewLink = !$('newFileReviewWrap').hidden && $('newFileReview').checked;
+      UI.busy(e.target.querySelector('[type="submit"]'), async () => {
+        try {
+          await Api.post('/documents/link', { projectId: w.id, title, url, category: 'OTHER', ...(milestoneId ? { milestoneId } : {}), ...(reviewLink ? { submitForReview: true } : {}) });
+          close(); UI.toast(reviewLink ? T('أُضيف الرابط وأُرسل إلى المشرف للمراجعة.', 'Link added and sent to the supervisor for review.') : T('أُضيف الرابط.', 'Link added.'), 'success'); load();
+        } catch (err) { $('addFileError').textContent = Api.message(err); }
+      });
+      return;
+    }
     if (!file) { $('addFileError').textContent = T('اختر الملف.', 'Choose the file.'); return; }
     if (file.size === 0) { $('addFileError').textContent = T('الملف فارغ.', 'The file is empty.'); return; }
     if (file.size > 25 * 1024 * 1024) { $('addFileError').textContent = T('حجم الملف يتجاوز 25MB.', 'The file is larger than 25 MB.'); return; }
     const fd = new FormData(); fd.append('file', file); fd.append('projectId', w.id); fd.append('title', title); fd.append('category', $('newFileCategory').value);
+    if (milestoneId) fd.append('milestoneId', milestoneId);
     // regular files are available at once; a review is requested only when the box is ticked
     const review = !$('newFileReviewWrap').hidden && $('newFileReview').checked;
     if (review) fd.append('submitForReview', 'true');

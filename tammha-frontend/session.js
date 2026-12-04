@@ -172,6 +172,13 @@
     COMMENT_ADDED: ['تعليق جديد على مهمة', 'New task comment'], SYSTEM: ['إشعار من المنصة', 'Platform notice']
   };
   function notificationText(n) {
+    // QA 41: a few events get their own formal title and text
+    const d = n.data || {}; const pq = (x) => `«${x || ''}»`;
+    if (d.kind === 'supervision_accepted') {
+      return { title: T('قبول طلب الإشراف', 'Supervision request accepted'), text: d.projectName ? T(`تمت الموافقة على طلب الإشراف على مشروع ${pq(d.projectName)} من ${d.actorName || ''}.`, n.message || '') : (isEn() ? n.message || '' : T('تمت الموافقة على طلب الإشراف.', '')) };
+    }
+    if (d.kind === 'task_review_requested') return { title: T('طلب مراجعة مهمة', 'Task review requested'), text: T(`طلب الفريق مراجعة ملفات مهمة ${pq(d.taskTitle)}.`, n.message || '') };
+    if (d.kind === 'task_file_approved') return { title: T('اعتماد ملف المهمة', 'Task file approved'), text: T(`اعتمد المشرف ملفًا في مهمة ${pq(d.taskTitle)}.`, n.message || '') };
     const t = NOTIFICATION_TYPES[n.type];
     return { title: t ? L(t) : n.title || '', text: isEn() || !t ? n.message || '' : T('افتح الإشعار للاطلاع على التفاصيل.', '') };
   }
@@ -515,7 +522,23 @@
     input.click();
   });
 
-  window.TammhaUI = Object.freeze({ setupRequirement, imageDataUrl, projectImage, projectImageSlot, collegeMajorFields, T, L, esc, lang, isEn, fmtDate, fmtShortDate, fmtTime, fmtDateTime, isoDay, fmtSize, personName, initial, avatarUrl, avatarHtml, paintAvatar, toast, state, busy, roleLabel, tasksChanged });
+  /** QA 41: small centred confirmation (no icons). Resolves true only for the confirm button. */
+  function confirmDialog({ title, text, ok, danger = true } = {}) {
+    return new Promise((resolve) => {
+      const back = document.createElement('div');
+      back.className = 'app-confirm';
+      back.innerHTML = `<div class="app-confirm__box" role="alertdialog" aria-modal="true" aria-labelledby="appConfirmTitle" aria-describedby="appConfirmText">
+        <h2 id="appConfirmTitle">${esc(title || T('تأكيد', 'Confirm'))}</h2><p id="appConfirmText">${esc(text || '')}</p>
+        <div class="app-confirm__actions"><button type="button" class="app-confirm__ok${danger ? ' is-danger' : ''}" data-ok>${esc(ok || T('نعم، احذف', 'Yes, delete'))}</button><button type="button" class="app-confirm__cancel" data-cancel>${esc(T('إلغاء', 'Cancel'))}</button></div></div>`;
+      const done = (v) => { document.removeEventListener('keydown', onKey, true); back.remove(); resolve(v); };
+      const onKey = (e) => { if (e.key === 'Escape') { e.stopPropagation(); done(false); } };
+      back.addEventListener('click', (e) => { if (e.target === back || e.target.closest('[data-cancel]')) done(false); else if (e.target.closest('[data-ok]')) done(true); });
+      document.addEventListener('keydown', onKey, true);
+      document.body.append(back);
+      back.querySelector('[data-cancel]').focus();
+    });
+  }
+  window.TammhaUI = Object.freeze({ confirm: confirmDialog, setupRequirement, imageDataUrl, projectImage, projectImageSlot, collegeMajorFields, T, L, esc, lang, isEn, fmtDate, fmtShortDate, fmtTime, fmtDateTime, isoDay, fmtSize, personName, initial, avatarUrl, avatarHtml, paintAvatar, toast, state, busy, roleLabel, tasksChanged });
   window.TammhaSession = Object.freeze({
     ready, notificationText, notificationLink,
     get user() { return user; },

@@ -30,6 +30,11 @@ export class DocumentViewDto {
   reviewStatus!: SubmissionStatus;
   @ApiProperty({ nullable: true, type: Date })
   reviewStatusUpdatedAt!: Date | null;
+  @ApiProperty({
+    nullable: true,
+    description: 'QA 42: the project stage of the file (id, title)',
+  })
+  milestone!: { id: string; title: string } | null;
   @ApiProperty() currentVersion!: number;
   @ApiProperty() versionCount!: number;
   @ApiProperty({ type: PublicUserDto }) uploadedBy!: PublicUserDto;

@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   ForbiddenException,
   Injectable,
   Logger,
@@ -29,7 +30,10 @@ import {
 import { PUBLIC_USER_SELECT } from '@common/workspace/user-select';
 
 import { UpdateDocumentDto } from './dto/update-document.dto';
-import { UploadDocumentDto } from './dto/upload-document.dto';
+import {
+  CreateLinkDocumentDto,
+  UploadDocumentDto,
+} from './dto/upload-document.dto';
 import { DocumentQueryDto } from './dto/document-query.dto';
 import {
   DocumentDetailsDto,
@@ -51,6 +55,11 @@ import { SupabaseStorageService } from './supabase-storage.service';
 
 export type { UploadedDocumentFile } from './document-files';
 
+/** QA 41: a link kept with the project files (no stored object; fileUrl is the address). */
+export const LINK_FILE_TYPE = 'text/uri-list';
+const isLink = (fileType: string | null | undefined) =>
+  fileType === LINK_FILE_TYPE;
+
 const DOCUMENT_SELECT = {
   id: true,
   title: true,
@@ -65,6 +74,7 @@ const DOCUMENT_SELECT = {
   reviewStatusUpdatedAt: true,
   createdAt: true,
   updatedAt: true,
+  milestone: { select: { id: true, title: true } },
   uploadedBy: { select: PUBLIC_USER_SELECT },
   versions: {
     select: { version: true },
@@ -121,6 +131,7 @@ export class DocumentsService {
       dto.projectId,
     );
     const upload = file!;
+    const stageId = await this.assertStage(project.id, dto.milestoneId);
     // storage quota (uploader's account, all projects): refused BEFORE anything is stored
     await this.quota.assertCanStore(user, upload.size);
 
@@ -146,6 +157,7 @@ export class DocumentsService {
             fileType: displayMimeType(upload.mimetype),
             fileSize: upload.size,
             category: dto.category ?? DocumentCategory.GENERAL,
+            milestoneId: stageId,
             isPublic: false,
             // regular project files are available at once; review only when asked for
             reviewStatus: dto.submitForReview
@@ -187,6 +199,78 @@ export class DocumentsService {
     return this.toView(await this.loadOrThrow(documentId));
   }
 
+  /** QA 42: the stage of an uploaded file must belong to the same project. */
+  private async assertStage(
+    projectId: string,
+    milestoneId: string | undefined,
+  ): Promise<string | null> {
+    if (!milestoneId) return null;
+    const stage = await this.prisma.milestone.findUnique({
+      where: { id: milestoneId },
+      select: { projectId: true },
+    });
+    if (!stage) {
+      throw new NotFoundException(
+        workspaceError(E.MILESTONE_NOT_FOUND, 'Stage not found'),
+      );
+    }
+    if (stage.projectId !== projectId) {
+      throw new BadRequestException(
+        workspaceError(
+          E.MILESTONE_PROJECT_MISMATCH,
+          'The stage belongs to another project',
+        ),
+      );
+    }
+    return milestoneId;
+  }
+
+  /** QA 41: adds a link (GitHub, Figma, Drive...) to the project files. Nothing is stored. */
+  async createLink(
+    user: AuthUser,
+    dto: CreateLinkDocumentDto,
+  ): Promise<DocumentViewDto> {
+    const project = await this.access.assertStudentOfProject(
+      user,
+      dto.projectId,
+    );
+    const stageId = await this.assertStage(project.id, dto.milestoneId);
+    const documentId = await this.prisma.$transaction(async (tx) => {
+      const created = await tx.document.create({
+        data: {
+          title: dto.title,
+          description: dto.description || null,
+          projectId: project.id,
+          uploadedById: user.id,
+          milestoneId: stageId,
+          fileUrl: dto.url,
+          fileType: LINK_FILE_TYPE,
+          fileSize: 0,
+          category: dto.category ?? DocumentCategory.GENERAL,
+          isPublic: false,
+          reviewStatus: dto.submitForReview
+            ? SubmissionStatus.SUBMITTED
+            : SubmissionStatus.UPLOADED,
+        },
+        select: { id: true },
+      });
+      await tx.documentVersion.create({
+        data: {
+          documentId: created.id,
+          fileUrl: dto.url,
+          version: 1,
+          fileSize: 0,
+          uploadedById: user.id,
+        },
+      });
+      if (dto.submitForReview) {
+        await this.notifySupervisors(tx, project.id, created.id, dto.title, 1);
+      }
+      return created.id;
+    });
+    return this.toView(await this.loadOrThrow(documentId));
+  }
+
   async createVersion(
     user: AuthUser,
     documentId: string,
@@ -196,6 +280,14 @@ export class DocumentsService {
     const fileName = assertAllowedFile(file);
     const current = await this.loadOrThrow(documentId);
     await this.assertCanManage(user, current.projectId, current.uploadedBy.id);
+    if (isLink(current.fileType)) {
+      throw new BadRequestException(
+        workspaceError(
+          E.DOCUMENT_IS_LINK,
+          'A link has no file versions; add a new link instead',
+        ),
+      );
+    }
     const upload = file!;
     // a new version is a new stored object, charged to whoever uploads it
     await this.quota.assertCanStore(user, upload.size);
@@ -339,10 +431,21 @@ export class DocumentsService {
   ): Promise<{ message: string; storage: StorageCleanupResult }> {
     const current = await this.prisma.document.findUnique({
       where: { id: documentId },
-      select: { id: true, projectId: true, uploadedById: true },
+      select: { id: true, projectId: true, uploadedById: true, fileType: true },
     });
     if (!current) throw documentNotFound();
     await this.assertCanManage(user, current.projectId, current.uploadedById);
+    if (isLink(current.fileType)) {
+      // a link has nothing in Storage: delete the rows only
+      await this.prisma.$transaction([
+        this.prisma.documentVersion.deleteMany({ where: { documentId } }),
+        this.prisma.document.delete({ where: { id: documentId } }),
+      ]);
+      return {
+        message: 'Document deleted',
+        storage: { status: 'REMOVED', pendingObjects: 0 },
+      };
+    }
 
     // 1) database: lock the document (a parallel new version waits), read every stored
     //    object, record them as pending deletions, then delete versions + document
@@ -445,6 +548,14 @@ export class DocumentsService {
     await this.access.assertCanViewProject(user, row.projectId);
 
     const view = this.toView(row);
+    if (isLink(row.fileType)) {
+      return {
+        ...view,
+        signedUrl: row.fileUrl,
+        downloadUrl: row.fileUrl,
+        signedUrlExpiresAt: expiresAt(),
+      };
+    }
     const signedUrl = await this.storage.createSignedUrl(row.fileUrl);
     return {
       ...view,
@@ -460,22 +571,23 @@ export class DocumentsService {
   ): Promise<DocumentVersionViewDto[]> {
     const current = await this.prisma.document.findUnique({
       where: { id: documentId },
-      select: { projectId: true },
+      select: { projectId: true, fileType: true },
     });
     if (!current) throw documentNotFound();
     await this.access.assertCanViewProject(user, current.projectId);
+    const link = isLink(current.fileType);
 
     const versions = await this.prisma.documentVersion.findMany({
       where: { documentId },
       orderBy: { version: 'desc' },
     });
     // one Storage request for all versions
-    const urls = await this.storage.createSignedUrls(
-      versions.map((v) => v.fileUrl),
-    );
+    const urls = link
+      ? versions.map((v) => v.fileUrl)
+      : await this.storage.createSignedUrls(versions.map((v) => v.fileUrl));
     const until = expiresAt();
     return versions.map((v, i) => {
-      const fileName = fileNameFromStoragePath(v.fileUrl);
+      const fileName = link ? v.fileUrl : fileNameFromStoragePath(v.fileUrl);
       return {
         id: v.id,
         documentId: v.documentId,
@@ -484,7 +596,7 @@ export class DocumentsService {
         fileName,
         createdAt: v.createdAt,
         signedUrl: urls[i],
-        downloadUrl: withDownloadName(urls[i], fileName),
+        downloadUrl: link ? urls[i] : withDownloadName(urls[i], fileName),
         signedUrlExpiresAt: until,
       };
     });
@@ -531,12 +643,15 @@ export class DocumentsService {
       projectId: row.projectId,
       category: row.category,
       fileUrl: row.fileUrl,
-      fileName: fileNameFromStoragePath(row.fileUrl),
+      fileName: isLink(row.fileType)
+        ? row.fileUrl
+        : fileNameFromStoragePath(row.fileUrl),
       fileType: row.fileType,
       fileSize: row.fileSize,
       isPublic: row.isPublic,
       reviewStatus: row.reviewStatus,
       reviewStatusUpdatedAt: row.reviewStatusUpdatedAt,
+      milestone: row.milestone ?? null,
       currentVersion: row.versions[0]?.version ?? 1,
       versionCount: row._count.versions,
       uploadedBy: row.uploadedBy,

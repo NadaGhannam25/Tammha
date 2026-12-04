@@ -23,6 +23,15 @@
   // review status as plain text after the file name (no coloured box); a regular file (UPLOADED)
   // has no review status to show. One colour of text per group: waiting, needs work, approved.
   const REVIEW_TONE = { SUBMITTED: 'waiting', UNDER_REVIEW: 'waiting', CHANGES_REQUESTED: 'action', REJECTED: 'action', APPROVED: 'done' };
+  // QA 41: links kept with the project files (POST /documents/link); fileName is the address
+  const isLink = (d) => !!d && d.fileType === 'text/uri-list';
+  const docIcon = (d) => (isLink(d) ? 'assets/file-link.png' : icon(d.fileName || d.title));
+  const docFormat = (d) => (isLink(d) ? T('رابط', 'Link') : type(d.fileName || d.title));
+  // "تقرير | PDF": the document type, then its format
+  // a link (QA 42) is its own type: "رابط"
+  const docType = (d) => (isLink(d) ? T('رابط', 'Link') : `${L(CATEGORIES[d.category] || CATEGORIES.OTHER)} | ${docFormat(d)}`);
+  // the review column: waiting / approved / … and "—" for a file not sent for review
+  const statusCell = (s) => { if (!s || s === 'UPLOADED') return '<span class="doc-status doc-status--none">—</span>'; const r = D.DOCUMENT_STATUSES && D.DOCUMENT_STATUSES[s]; return r ? `<span class="doc-status doc-status--${REVIEW_TONE[s] || 'waiting'}">${esc(L(r.label))}</span>` : '<span class="doc-status doc-status--none">—</span>'; };
   const reviewChip = (s) => { if (!s || s === 'UPLOADED') return ''; const r = D.DOCUMENT_STATUSES && D.DOCUMENT_STATUSES[s]; return r ? `<span class="doc-review doc-review--${REVIEW_TONE[s] || 'waiting'}">${esc(L(r.label))}</span>` : ''; };
 
   async function openDocument(id, download) {
@@ -76,5 +85,5 @@
     } catch (e) { host.hidden = true; }
   }
 
-  window.TammhaDocs = Object.freeze({ ext, icon, type, CATEGORIES, reviewChip, openDocument, versions, storageBar, modal });
+  window.TammhaDocs = Object.freeze({ ext, icon, type, CATEGORIES, reviewChip, isLink, docIcon, docFormat, docType, statusCell, openDocument, versions, storageBar, modal });
 })();

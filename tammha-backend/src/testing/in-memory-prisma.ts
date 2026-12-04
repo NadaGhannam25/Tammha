@@ -580,6 +580,10 @@ export function createInMemoryPrisma() {
       completedAt: null,
       estimatedHours: null,
       actualHours: null,
+      reviewNote: null,
+      reviewRequestedAt: null,
+      reviewRequestedById: null,
+      reviewApprovedAt: null,
     }),
     enumOrder: {
       priority: ['LOW', 'MEDIUM', 'HIGH', 'CRITICAL'],
@@ -609,10 +613,15 @@ export function createInMemoryPrisma() {
       isPublic: false,
       reviewStatus: 'SUBMITTED',
       reviewStatusUpdatedAt: null,
+      milestoneId: null,
     }),
     relations: {
       uploadedBy: (r) => db.user.rows.find((u: Row) => u.id === r.uploadedById),
       project: (r) => db.project.rows.find((p: Row) => p.id === r.projectId),
+      milestone: (r) =>
+        r.milestoneId
+          ? db.milestone.rows.find((m: Row) => m.id === r.milestoneId) || null
+          : null,
     },
     many: {
       versions: { table: () => db.documentVersion, foreignKey: 'documentId' },
@@ -653,7 +662,7 @@ export function createInMemoryPrisma() {
 
   db.attachment = new Table('att', {
     unique: [],
-    defaults: () => ({}),
+    defaults: () => ({ approvedAt: null }),
     relations: {},
   });
 
@@ -949,6 +958,10 @@ export function createInMemoryPrisma() {
     db.task.rows
       .filter((t: Row) => t.milestoneId === removed.id)
       .forEach((t: Row) => (t.milestoneId = null)); // SetNull
+    // documents.milestoneId -> milestones.id ON DELETE SET NULL (QA 42)
+    db.document.rows
+      .filter((d: Row) => d.milestoneId === removed.id)
+      .forEach((d: Row) => (d.milestoneId = null));
     // feedbacks.milestoneId -> milestones.id ON DELETE CASCADE
     db.feedback.rows = db.feedback.rows.filter(
       (f: Row) => f.milestoneId !== removed.id,

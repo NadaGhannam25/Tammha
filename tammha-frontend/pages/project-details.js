@@ -57,8 +57,8 @@
   });
   body.addEventListener('click', (e) => {
     const del = e.target.closest('[data-stage-delete]'); if (!del) return;
-    if (!window.confirm(T('حذف هذه المرحلة؟ تبقى مهامها في المشروع دون مرحلة.', 'Delete this stage? Its tasks stay in the project without a stage.'))) return;
-    UI.busy(del, async () => { await Api.del(`/milestones/${del.dataset.stageDelete}`); await load(); });
+    UI.confirm({ title: T('حذف المرحلة', 'Delete the stage'), text: T('هل أنت متأكد من حذف هذه المرحلة؟ تبقى مهامها في المشروع دون مرحلة.', 'Are you sure you want to delete this stage? Its tasks stay in the project without a stage.') })
+      .then((ok) => { if (ok) UI.busy(del, async () => { await Api.del(`/milestones/${del.dataset.stageDelete}`); await load(); }); });
   });
 
   // ----- add stage (Team Leader) -----

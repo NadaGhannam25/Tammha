@@ -22,16 +22,12 @@
 
   function card(w) {
     const p = w.project; const pct = Math.round(w.progress?.percent ?? 0);
-    const sup = w.supervisors && w.supervisors[0] ? UI.personName(w.supervisors[0].user || w.supervisors[0]) : '';
-    const members = w.team?.memberCount ?? (w.team?.members || []).length;
-    const role = w.viewer?.isLeader ? T('قائد الفريق', 'Team Leader') : T('عضو', 'Member');
-    const meta = [sup ? T(`المشرف: ${sup}`, `Supervisor: ${sup}`) : T('بانتظار المشرف', 'No supervisor yet'), T(`${members} أعضاء`, `${members} members`), role].join(' · ');
     // plain text only (no coloured box); an optional supervisor never makes the setup incomplete
     const missing = (w.setupReadiness && w.setupReadiness.missingRequirements) || [];
     const setup = p.setup && !p.setup.completed && missing.length ? `<span class="project-setup-note">${esc(T('الإعداد غير مكتمل', 'Setup incomplete'))}</span>` : '';
     return `<article class="projects-list-card" data-status="${esc(p.status)}">
       <div class="project-identity">${UI.projectImageSlot(p, false, 'project-identity__image')}
-        <div class="project-identity__text"><h2>${esc(p.name)}</h2><p>${esc(meta)}</p></div>
+        <div class="project-identity__text"><h2>${esc(p.name)}</h2></div>
         <span class="project-status project-status--${STATUS_CLASS[p.status] || 'progress'}">${esc(L(D.PROJECT_STATUSES[p.status]?.label || [p.status, p.status]))}</span></div>
       <div class="project-progress"><div class="project-progress__label"><span>${esc(T('نسبة الإنجاز', 'Completion'))}</span><strong>${pct}%</strong></div>
         <div aria-label="${esc(T('نسبة إنجاز المشروع', 'Project completion'))}" aria-valuemax="100" aria-valuemin="0" aria-valuenow="${pct}" class="project-progress__track" role="progressbar"><span${pct >= 100 ? ' class="is-completed"' : ''} style="width:${pct}%"></span></div></div>
@@ -197,7 +193,7 @@
     // the handbook is optional: nothing chosen means it is added later from the handbook page
     if (n === 3) {
       let msg = '';
-      if (srcOf() === 'UNIVERSITY') { const u = uni($('wizardHandbookUniversity').value); msg = !u ? '' : !u.handbook ? T('دليل هذه الجامعة غير متاح حاليًا؛ ارفع دليلًا خاصًا', "This university's handbook is not available yet; upload a handbook instead") : ''; }
+      if (srcOf() === 'UNIVERSITY') { const u = uni($('wizardHandbookUniversity').value); msg = !u ? '' : !u.handbook ? T('لم يُضف دليل هذه الجامعة بعد؛ ارفع دليلًا خاصًا', "This university's handbook has not been added yet; upload a handbook instead") : ''; }
       if (srcOf() === 'UPLOAD') { const f = $('wizardHandbookFile').files[0]; msg = !f ? '' : !(f.type === 'application/pdf' || /\.pdf$/i.test(f.name)) ? T('ملف الدليل يجب أن يكون بصيغة PDF', 'The handbook must be a PDF file') : f.size === 0 ? T('ملف الدليل فارغ', 'The handbook file is empty') : f.size > 20 * 1024 * 1024 ? T('حجم ملف الدليل يتجاوز 20MB', 'The handbook file is larger than 20 MB') : ''; }
       if (msg) { setErr('wizardHandbook', msg); bad.push(srcOf() === 'UNIVERSITY' ? 'wizardHandbookUniversity' : 'wizardHandbookFile'); msgs.push(msg); } else setErr('wizardHandbook', '');
     }
@@ -272,7 +268,7 @@
         try {
           const list = await Api.get('/handbooks/universities', { quiet: true });
           universities = list || [];
-          $('wizardHandbookUniversity').insertAdjacentHTML('beforeend', universities.map((u) => `<option value="${esc(u.key)}">${esc(uName(u))}${u.handbook ? '' : esc(T(' — غير متاح', ' — not available'))}</option>`).join(''));
+          $('wizardHandbookUniversity').insertAdjacentHTML('beforeend', universities.map((u) => `<option value="${esc(u.key)}">${esc(uName(u))}</option>`).join(''));
           setErr('wizardHandbook', '');
         } catch (err) { if (attempt === 3) setErr('wizardHandbook', Api.message(err)); }
       }
@@ -302,7 +298,7 @@
   function addInvite(type) {
     const input = $(type === 'team' ? 'teamInviteInput' : 'supervisorInviteInput'); const chips = $(type === 'team' ? 'teamInviteChips' : 'supervisorInviteChips');
     const val = input.value.trim(); if (!val) { input.focus(); return; }
-    if (type === 'supervisor') { if (!/^\S+@\S+\.\S+$/.test(val)) { setErr('supervisorInviteInput', T('أدخل البريد الجامعي للمشرف', "Enter the supervisor's university email")); return; } chips.innerHTML = ''; }
+    if (type === 'supervisor') { if (!/^\S+@\S+\.\S+$/.test(val)) { setErr('supervisorInviteInput', T('أدخل بريد المشرف الجامعي', "Enter the supervisor's university email")); return; } chips.innerHTML = ''; }
     if ([...chips.children].some((c) => c.dataset.value.toLowerCase() === val.toLowerCase())) { setErr(input.id, T('أُضيف من قبل', 'Already added')); return; }
     setErr(input.id, '');
     const chip = document.createElement('span'); chip.className = 'invite-chip'; chip.dataset.value = val; chip.textContent = val;

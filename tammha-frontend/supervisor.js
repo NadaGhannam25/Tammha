@@ -74,11 +74,11 @@
       leader, members: members.filter((m) => m.userId !== leader).map((m) => m.userId), stages,
       tasks: items(tasks).map((t) => ({ id: t.id, title: t.title, description: t.description || '', who: remember(t.assignedStudent) || t.assignedStudentId, priority: t.priority, status: t.status, due: dayOf(t.dueDate), stageName: t.milestone ? t.milestone.title : '', stageId: t.milestoneId || (t.milestone ? t.milestone.id : '') }))
     };
-    const files = items(docs).map((d) => ({ id: d.id, project: pid, name: d.title || d.fileName, fileName: d.fileName, status: d.reviewStatus || 'SUBMITTED', by: remember(d.uploadedBy) || d.uploadedById, date: dayOf(d.createdAt), version: d.currentVersion || 1, size: UI.fmtSize(d.fileSize), taskId: d.taskId || null }));
+    const files = items(docs).map((d) => ({ id: d.id, project: pid, name: d.title || d.fileName, fileName: d.fileName, status: d.reviewStatus || 'SUBMITTED', by: remember(d.uploadedBy) || d.uploadedById, date: dayOf(d.createdAt), version: d.currentVersion || 1, size: UI.fmtSize(d.fileSize), taskId: d.taskId || null, link: d.fileType === 'text/uri-list', stageName: d.milestone ? d.milestone.title : '' }));
     const feedback = items(fb).map((f) => ({ id: f.id, project: f.projectId || pid, scope: f.documentId ? 'DOCUMENT' : f.taskId ? 'TASK' : f.milestoneId ? 'STAGE' : 'PROJECT', file: f.documentId, fileName: f.document ? f.document.title || f.document.fileName : '', task: f.taskId, taskName: f.task ? f.task.title : '', stage: f.milestoneId || null, stageName: f.milestone ? f.milestone.title : '', status: f.status, by: remember(f.supervisor) || f.supervisorId, date: dayOf(f.createdAt), at: f.createdAt, text: f.comment || '' }));
     const now = Date.now();
     const meetings = items(meets).map((m) => ({ id: m.id, project: m.projectId || pid, title: m.title, agenda: m.description || '', date: dayOf(m.scheduledAt), time: timeOf(m.scheduledAt), duration: m.durationMinutes, status: m.status,
-      upcoming: m.status === 'SCHEDULED' && new Date(m.endsAt || m.scheduledAt).getTime() > now, canJoin: !!(m.join && m.join.isOpen && m.isParticipant), canManage: !!m.canManage,
+      upcoming: m.status === 'SCHEDULED' && new Date(m.endsAt || m.scheduledAt).getTime() > now, canJoin: !!(m.join && m.join.isOpen && m.isParticipant), opensAt: m.join && m.join.opensAt, canManage: !!m.canManage,
       people: (m.participants || []).map((x) => remember(x.user) || x.userId).filter(Boolean),
       attendees: (m.participants || []).map((x) => ({ id: remember(x.user) || x.userId, came: x.attendance === 'ATTENDED' || !!x.joinedAt })).filter((x) => x.id), hasNotes: !!m.hasNotes, scheduledAt: m.scheduledAt }));
     return { p, files, feedback, meetings };
@@ -143,7 +143,7 @@
     download: '<svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 4v11m-4-4 4 4 4-4M5 20h14"></path></svg>',
     eye: '<svg aria-hidden="true" viewBox="0 0 24 24"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z"></path><circle cx="12" cy="12" r="3"></circle></svg>'
   };
-  const fileIcon = (f) => `<img alt="" class="sv-file-icon" src="${esc(window.TammhaDocs ? window.TammhaDocs.icon(f.fileName || f.name) : 'assets/file-txt.png')}"/>`;
+  const fileIcon = (f) => `<img alt="" class="sv-file-icon" src="${esc(f.link ? 'assets/file-link.png' : window.TammhaDocs ? window.TammhaDocs.icon(f.fileName || f.name) : 'assets/file-txt.png')}"/>`;
 
   // Project status / stage status (stage OVERDUE is derived from its end date, never stored).
   const STATUS = D.PROJECT_STATUSES;
@@ -157,7 +157,8 @@
   const inReviewTab = (f, k) => k === 'all' || (REVIEW_TAB[k] || []).includes(f.status);
 
   const pill = (cls, text) => `<span class="task-status task-status--${cls}">${esc(text)}</span>`;
-  const reviewPill = (f) => { const r = REVIEW[f.status] || REVIEW.SUBMITTED; return `<span class="sv-review sv-review--${r.cls}">${esc(L(r.label))}</span>`; };
+  // QA 42: a file kept for the team only (not sent for review) shows "—"
+  const reviewPill = (f, inDrawer) => { if (f.status === 'UPLOADED') return inDrawer ? '' : '<span class="sv-review sv-review--none">—</span>'; const r = REVIEW[f.status] || REVIEW.SUBMITTED; return `<span class="sv-review sv-review--${r.cls}">${esc(L(r.label))}</span>`; };
   const bar = (v, done) => `<div class="project-progress__track sv-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${v}"><span${done ? ' class="is-completed"' : ''} style="width:${v}%"></span></div>`;
   const avatar = (k) => `<span class="sv-avatar" title="${esc(person(k))}">${esc(UI.initial(person(k)))}</span>`;
   // empty states: an icon that matches what is missing (projects, files, dates, tasks, notes, ...)
@@ -241,11 +242,13 @@
         <div><dt>${T('الأولوية', 'Priority')}</dt><dd>${esc(PRIORITY[t.priority] ? L(PRIORITY[t.priority]) : '—')}</dd></div>
         <div><dt>${T('تاريخ التسليم', 'Due date')}</dt><dd class="${isOverdue(t) ? 'sv-late' : ''}">${fmtDate(t.due)}</dd></div>
         <div><dt>${T('المرحلة', 'Stage')}</dt><dd>${esc(t.stageName || '—')}</dd></div>
+        <div id="svTaskReviewFact" hidden><dt>${T('اعتماد المشرف', 'Supervisor approval')}</dt><dd id="svTaskReview"></dd></div>
       </dl>
       <section class="task-drawer__block"><h3>${T('الوصف', 'Description')}</h3>${t.description ? `<p>${esc(t.description)}</p>` : `<p class="sv-system">${T('لم يكتب الفريق وصفًا لهذه المهمة.', 'The team has not written a description for this task.')}</p>`}</section>
       <section class="task-drawer__block"><h3>${T('المرفقات', 'Attachments')}</h3><ul class="task-drawer__files" id="svTaskFiles"><li class="sv-system">${T('جارٍ التحميل…', 'Loading…')}</li></ul></section>
       <section class="task-drawer__block"><h3>${T('تعليقات الفريق', 'Team comments')}</h3><ul class="task-cards" id="svTaskComments"><li class="sv-system">${T('جارٍ التحميل…', 'Loading…')}</li></ul></section>
       <section class="task-drawer__block"><h3>${T('ملاحظاتك على المهمة', 'Your notes on this task')}</h3>
+        <ul class="task-cards task-review-card" id="svTaskReviewCard"></ul>
         ${related.length ? `<ul class="task-cards">${related.map((f) => `<li class="task-card"><div class="task-comment__meta"><b>${esc(person(f.by))}</b><time>${esc(fmtDate(f.date))}</time></div><p>${esc(f.text)}</p></li>`).join('')}</ul>` : `<p class="sv-system">${T('لا توجد ملاحظات بعد.', 'No notes yet.')}</p>`}
         <form class="sv-inline-form" data-task-note="${i}"><label class="visually-hidden" for="svTaskNote">${T('ملاحظة', 'Note')}</label><textarea id="svTaskNote" placeholder="${T('اكتب ملاحظة للفريق عن هذه المهمة…', 'Write a note to the team about this task…')}" rows="3"></textarea><small class="field-error" hidden>${T('اكتب الملاحظة أولًا', 'Write the note first')}</small><button class="sv-btn" type="submit">${T('إرسال الملاحظة', 'Send note')}</button></form>
       </section>`);
@@ -256,11 +259,23 @@
       box.innerHTML = list.length ? list.map((c) => `<li class="task-card"><div class="task-comment__meta"><b>${esc(UI.personName(c.author))}</b><time>${esc(fmtDate(dayOf(c.createdAt)))}</time></div><p>${esc(c.content)}</p></li>`).join('')
         : `<li class="sv-system">${T('لا توجد تعليقات من الفريق.', 'No comments from the team.')}</li>`;
     }).catch((e) => { const box = qs('#svTaskComments'); if (box) box.innerHTML = `<li class="sv-system">${esc(Api.message(e))}</li>`; });
-    get(`/tasks/${tid}/attachments`).then((r) => {
-      const box = qs('#svTaskFiles'); if (!box) return; const list = Array.isArray(r) ? r : items(r);
-      box.innerHTML = list.length ? list.map((a) => `<li class="task-file">${fileIcon({ fileName: a.fileName })}<span class="task-file__name"><strong dir="auto">${esc(a.title)}</strong><small dir="auto">${esc(a.fileName)}</small></span><button class="team-link" type="button" data-sv-open-doc="${esc(a.documentId)}">${T('فتح', 'Open')}</button></li>`).join('')
+    // QA 41: the team's review request and the files: the supervisor approves one of them
+    let review = null; let files = [];
+    const drawReview = () => {
+      const st = review && review.status;
+      const fact = qs('#svTaskReviewFact'); const dd = qs('#svTaskReview'); const card = qs('#svTaskReviewCard');
+      if (fact) { fact.hidden = !st || st === 'NONE'; dd.textContent = st === 'APPROVED' ? T('معتمد', 'Approved') : st === 'REQUESTED' ? T('بانتظار مراجعتك', 'Waiting for your review') : ''; dd.className = st === 'APPROVED' ? 'is-approved' : st === 'REQUESTED' ? 'is-waiting' : ''; }
+      if (card) card.innerHTML = review && review.note ? `<li class="task-card"><div class="task-comment__meta"><b>${esc(UI.personName(review.requestedBy))}</b><small class="task-card__tag">${T('طلب مراجعة', 'Review request')}</small><time>${esc(fmtDate(dayOf(review.requestedAt)))}</time></div><p>${esc(review.note)}</p></li>` : '';
+      const box = qs('#svTaskFiles'); if (!box) return;
+      box.innerHTML = files.length ? files.map((a) => `<li class="task-file${a.approved ? ' is-approved' : ''}">${fileIcon({ fileName: a.fileName, link: a.fileType === 'text/uri-list' })}<span class="task-file__name"><strong dir="auto">${esc(a.title)}</strong><small dir="auto">${esc(a.fileName)}</small></span><span class="sv-file-btns"><button class="sv-open-file" type="button" data-sv-open-doc="${esc(a.documentId)}">${T('فتح', 'Open')}</button>${a.approved ? `<span class="sv-approve-file is-done" aria-label="${T('ملف معتمد', 'Approved file')}">${T('معتمد', 'Approved')}</span>` : `<button class="sv-approve-file" type="button" data-sv-approve="${esc(a.id)}">${T('اعتماد الملف', 'Approve the file')}</button>`}</span></li>`).join('')
         : `<li class="sv-system">${T('لا توجد مرفقات لهذه المهمة.', 'This task has no attachments.')}</li>`;
       qsa('[data-sv-open-doc]', box).forEach((b) => b.addEventListener('click', () => window.TammhaDocs.openDocument(b.dataset.svOpenDoc, false).catch((e) => toast(Api.message(e), 'error'))));
+      qsa('[data-sv-approve]', box).forEach((b) => b.addEventListener('click', () => {
+        act(b, async () => { review = await Api.post(`/tasks/${tid}/review/approve`, { attachmentId: b.dataset.svApprove }); files = await get(`/tasks/${tid}/attachments`); }, () => { drawReview(); toast(T('اعتُمد الملف وأُبلغ الفريق.', 'The file was approved and the team was told.')); });
+      }));
+    };
+    Promise.all([get(`/tasks/${tid}/attachments`), get(`/tasks/${tid}/review`).catch(() => null)]).then(([r, rv]) => {
+      files = Array.isArray(r) ? r : items(r); review = rv; drawReview();
     }).catch((e) => { const box = qs('#svTaskFiles'); if (box) box.innerHTML = `<li class="sv-system">${esc(Api.message(e))}</li>`; });
     qs('[data-task-note]').addEventListener('submit', (e) => {
       e.preventDefault();
@@ -292,23 +307,23 @@
     const rel = f.taskId && p.tasks.find((t) => t.id === f.taskId);
     const taskName = rel ? rel.title : '—';
     openDrawer(L(p.name), L(f.name), `
-      <div class="sv-file-head">${fileIcon(f)}<div><strong>${esc(L(f.name))}</strong><small>${T('النسخة', 'Version')} ${f.version} · <span dir="ltr">${esc(f.size)}</span></small></div>${reviewPill(f)}</div>
-      <div class="sv-file-actions"><button class="sv-btn sv-btn--ghost" data-act="view" type="button">${ICONS.eye}${T('عرض الملف', 'View file')}</button><button class="sv-btn sv-btn--ghost" data-act="download" type="button">${ICONS.download}${T('تنزيل', 'Download')}</button></div>
+      <div class="sv-file-head">${fileIcon(f)}<div><strong>${esc(L(f.name))}</strong><small>${f.link ? `<span dir="ltr">${esc(f.fileName || '')}</span>` : `${T('النسخة', 'Version')} ${f.version} · <span dir="ltr">${esc(f.size)}</span>`}</small></div>${reviewPill(f, true)}</div>
+      <div class="sv-file-actions"><button class="sv-btn sv-btn--ghost" data-act="view" type="button">${ICONS.eye}${f.link ? T('فتح الرابط', 'Open link') : T('عرض الملف', 'View file')}</button>${f.link ? '' : `<button class="sv-btn sv-btn--ghost" data-act="download" type="button">${ICONS.download}${T('تنزيل', 'Download')}</button>`}</div>
       <dl class="task-drawer__facts">
         <div><dt>${T('المسؤول', 'Responsible')}</dt><dd>${esc(person(f.by))}</dd></div>
         <div><dt>${T('تاريخ الرفع', 'Uploaded')}</dt><dd>${fmtDate(f.date)}</dd></div>
         <div><dt>${T('المهمة المرتبطة', 'Related task')}</dt><dd>${esc(taskName)}</dd></div>
-        <div><dt>${T('النوع', 'Type')}</dt><dd>${esc(window.TammhaDocs ? window.TammhaDocs.type(f.fileName) : '')}</dd></div>
+        <div><dt>${T('النوع', 'Type')}</dt><dd>${esc(f.link ? T('رابط', 'Link') : window.TammhaDocs ? window.TammhaDocs.type(f.fileName) : '')}</dd></div>
       </dl>
-      <section class="task-drawer__block"><h3>${T('النسخ', 'Versions')}</h3>
+      ${f.link ? '' : `<section class="task-drawer__block"><h3>${T('النسخ', 'Versions')}</h3>
         <ol class="sv-versions" id="svVersions"><li><small>${T('جارٍ تحميل النسخ…', 'Loading versions…')}</small></li></ol>
-      </section>
+      </section>`}
       <section class="task-drawer__block"><h3>${T('الملاحظات', 'Feedback')}</h3>
         ${notes.length ? `<ul class="task-drawer__comments">${notes.map((n) => `<li><b>${esc(person(n.by))} · ${fmtDate(n.date)}${n.status && REVIEW[n.status] ? ` · ${esc(L(REVIEW[n.status].label))}` : ''}</b>${n.text ? `<p>${esc(n.text)}</p>` : ''}</li>`).join('')}</ul>` : `<p class="sv-muted">${T('لا توجد ملاحظات على هذا الملف بعد.', 'No feedback on this file yet.')}</p>`}
       </section>
       <section class="task-drawer__block"><h3>${T('مراجعتك', 'Your review')}</h3>
         <form class="sv-inline-form" id="svReviewForm"><label class="visually-hidden" for="svReviewNote">${T('ملاحظة', 'Comment')}</label><textarea id="svReviewNote" placeholder="${T('اكتب ملاحظتك على الملف…', 'Write your comment on the file…')}" rows="3"></textarea><small class="field-error" hidden>${T('اكتب ما المطلوب تعديله', 'Explain what needs to change')}</small>
-          <div class="sv-review-actions"><button class="sv-btn sv-btn--approve" data-review="APPROVED" type="submit">${T('اعتماد الملف', 'Approve file')}</button><button class="sv-btn sv-btn--ghost" data-review="CHANGES_REQUESTED" type="submit">${T('طلب تعديل', 'Request changes')}</button><button class="sv-btn sv-btn--text" data-review="comment" type="submit">${T('إرسال ملاحظة فقط', 'Comment only')}</button></div>
+          <div class="sv-review-actions"><button class="sv-btn sv-btn--approve" data-review="APPROVED" type="submit">${T('اعتماد الملف', 'Approve file')}</button><button class="sv-btn sv-btn--ghost" data-review="CHANGES_REQUESTED" type="submit">${T('طلب تعديل', 'Request changes')}</button><button class="sv-btn sv-btn--text sv-btn--outline" data-review="comment" type="submit">${T('إرسال ملاحظة فقط', 'Comment only')}</button></div>
         </form>
       </section>`);
     qsa('[data-act]', drawer).forEach((b) => b.addEventListener('click', () => {
@@ -359,7 +374,7 @@
       const list = k[1]();
       target.innerHTML = `<option value="">${esc(T('اختر', 'Choose'))} ${esc(k[0])}</option>` + list.map(([id, name]) => `<option value="${esc(id)}">${esc(name)}</option>`).join('');
     };
-    scopeSel.value = 'PROJECT';
+    scopeSel.value = 'STAGE'; // QA 42: a note is about a stage, a task or a file
     scopeSel.onchange = sync; sel.onchange = sync; target.onchange = () => { if (target.value) { qs('#fbTargetError').hidden = true; target.classList.remove('is-invalid'); } };
     sync();
     qs('#fbText').value = ''; qs('#fbText').classList.remove('is-invalid'); qs('#fbTextError').hidden = true;
@@ -587,12 +602,13 @@
     heroBar.innerHTML = `<span class="project-hero-progress__label">${esc(T('نسبة الإنجاز', 'Completion'))}</span>
       <span class="project-hero-progress__track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${p.progress}" aria-label="${esc(T(`نسبة إنجاز المشروع ${p.progress} بالمئة`, `Project completion ${p.progress} percent`))}"><span style="width:${p.progress}%"></span></span>
       <strong dir="ltr">${p.progress}%</strong>`;
-    qs('#svAskAi').href = `supervisor-assistant.html?p=${encodeURIComponent(p.id)}`;
-    ['#svAddFeedback', '#svScheduleMeeting'].forEach((sel) => { const el = qs(sel); if (el) el.remove(); });
+    // QA 41: no "اسأل المساعد" button: the tabs take the whole width
     openTask.onChange = () => { p = project(p.id) || p; };
     document.title = L(p.name);
     const tabs = qsa('[data-tab]');
     const body = qs('#svTabPanel');
+    // QA 42: every tab sits in a white card with a title, as on the student's pages
+    const card = (title, sub, inner, extra = '') => `<section class="sv-tab-card"><div class="sv-tab-card__head"><div class="section-head"><h2>${title}</h2><p>${sub}</p></div>${extra}</div>${inner}</section>`;
     const panels = {
       overview() {
         return `<div class="sv-overview">
@@ -606,6 +622,7 @@
               <div class="overview-stat"><span>${T('الإنجاز المتوقع', 'Expected completion')}</span><strong>${fmtDate(p.end)}</strong></div>
               <div class="overview-stat overview-stat--status"><span>${T('الحالة', 'Status')}</span><strong>${esc(L((STATUS[p.status] || STATUS.PLANNING).label))}</strong></div>
             </section>
+            <section class="overview-panel sv-supervisor-box" aria-label="${T('المشرف الأكاديمي', 'Academic supervisor')}"><div><h3>${T('المشرف الأكاديمي', 'Academic supervisor')}</h3><p>${esc(UI.personName(S.user || {}))}</p></div>${S.user && S.user.email ? `<div><h3>${T('البريد الإلكتروني للمشرف', "Supervisor's email")}</h3><p><a href="mailto:${esc(S.user.email)}" dir="ltr">${esc(S.user.email)}</a></p></div>` : ''}</section>
           </div>
           <aside class="sv-overview__side">
             <section class="overview-panel"><h2>${T('الفريق', 'Team')}</h2><ul class="sv-team-list">${[p.leader, ...p.members].filter(Boolean).map((k, i) => `<li>${avatar(k)}<strong>${esc(person(k))}${i === 0 ? ` <span class="sv-leader-tag">${T('قائد الفريق', 'Team Leader')}</span>` : ''}</strong></li>`).join('')}</ul></section>
@@ -614,23 +631,25 @@
       },
       stages() {
         if (!p.stages.length) return empty(T('لم يضف قائد الفريق مراحل بعد', 'The Team Leader has not added stages yet'), T('تظهر هنا مراحل المشروع ومواعيدها عندما يضيفها الفريق.', 'The project stages and their dates appear here when the team adds them.'));
-        return `<div class="sv-table" role="table" aria-label="${T('مراحل المشروع', 'Project stages')}">
+        return card(T('المراحل', 'Stages'), T('مراحل المشروع وحالتها ومواعيدها، وكم مهمة اكتملت في كل مرحلة.', 'The project stages, their status and dates, and how many tasks are done in each.'), `<div class="sv-table" role="table" aria-label="${T('مراحل المشروع', 'Project stages')}">
           <div class="sv-row sv-row--head sv-row--stages" role="row"><span role="columnheader">${T('المرحلة', 'Stage')}</span><span role="columnheader">${T('تاريخ الاستحقاق', 'Due date')}</span><span role="columnheader">${T('الوصف', 'Description')}</span><span role="columnheader">${T('الحالة', 'Status')}</span><span role="columnheader">${T('الإنجاز', 'Progress')}</span><span role="columnheader"><span class="visually-hidden">${T('المهام', 'Tasks')}</span></span></div>
           ${p.stages.map((s, i) => `<div class="sv-row sv-row--stages" role="row"><span role="cell"><b class="sv-step sv-step--plain">${i + 1}.</b><strong>${esc(L(s.name))}</strong></span><span role="cell">${fmtDate(s.to)}</span><span role="cell">${s.desc ? esc(s.desc) : '—'}</span><span role="cell">${pill(stageStatus(s).cls, L(stageStatus(s).label))}</span><span role="cell" class="sv-row__bar">${bar(s.status === 'COMPLETED' ? 100 : s.progress, s.status === 'COMPLETED')}<b>${s.status === 'COMPLETED' ? 100 : s.progress}%</b></span><span role="cell"><button class="sv-stage-tasks" type="button" data-stage-tasks="${esc(s.id)}">${T('المهام', 'Tasks')}</button></span></div>`).join('')}
-        </div>`;
+        </div>`);
       },
       tasks() {
         const stage = stageFilter && p.stages.find((x) => x.id === stageFilter);
-        const rows = p.tasks.map((t, i) => ({ t, i })).filter(({ t }) => !stage || t.stageId === stage.id || (!t.stageId && t.stageName === stage.name)).sort((a, b) => Number(isOverdue(b.t)) - Number(isOverdue(a.t)) || String(a.t.due).localeCompare(String(b.t.due)));
-        return `${stage ? `<div class="sv-stage-filter"><span>${T('مهام مرحلة', 'Tasks of the stage')} <b>${esc(L(stage.name))}</b></span><button class="sv-stage-filter__all" type="button" data-all-tasks>${T('عرض كل المهام', 'Show all tasks')}</button></div>` : ''}
+        const rows = p.tasks.map((t, i) => ({ t, i })).filter(({ t }) => (stageFilter === 'none' ? !t.stageId && !t.stageName : !stage || t.stageId === stage.id || (!t.stageId && t.stageName === stage.name))).sort((a, b) => Number(isOverdue(b.t)) - Number(isOverdue(a.t)) || String(a.t.due).localeCompare(String(b.t.due)));
+        const opts = `<option value="">${T('كل المراحل', 'All stages')}</option>${p.stages.map((x) => `<option value="${esc(x.id)}"${stage && stage.id === x.id ? ' selected' : ''}>${esc(L(x.name))}</option>`).join('')}<option value="none"${stageFilter === 'none' ? ' selected' : ''}>${T('بدون مرحلة', 'No stage')}</option>`;
+        const filterBox = `<label class="sv-stage-select"><span>${T('المرحلة', 'Stage')}</span><select data-stage-select>${opts}</select></label>`;
+        return card(T('المهام', 'Tasks'), T('مهام المشروع وتوزيعها على أعضاء الفريق، وحالة كل مهمة وموعد تسليمها.', 'The project tasks, who has them, their status and due dates.'), `
           ${rows.length ? `<div class="tasks-table sv-tasks" role="table" aria-label="${T('مهام المشروع', 'Project tasks')}">
-          <div class="tasks-row tasks-row--head sv-task-row" role="row"><span role="columnheader">${T('المهمة', 'Task')}</span><span role="columnheader">${T('المسؤول', 'Assigned to')}</span><span role="columnheader">${T('الأولوية', 'Priority')}</span><span role="columnheader">${T('الحالة', 'Status')}</span><span role="columnheader">${T('تاريخ التسليم', 'Due date')}</span><span role="columnheader"><span class="visually-hidden">${T('عرض', 'View')}</span></span></div>
-          ${rows.map(({ t, i }) => { const s = TASK_STATUS(t); return `<div class="tasks-row sv-task-row" role="row"><div class="tasks-row__main" role="cell"><strong>${esc(L(t.title))}</strong><small>${esc(t.stageName || '—')}</small></div><span role="cell">${esc(person(t.who))}</span><span role="cell">${esc(PRIORITY[t.priority] ? L(PRIORITY[t.priority]) : '—')}</span><span role="cell">${pill(s.cls, s.label)}</span><span class="${isOverdue(t) ? 'tasks-row__due--late' : ''}" role="cell">${fmtDate(t.due)}</span><span role="cell"><button class="tasks-row__open" data-open-task="${i}" type="button">${T('عرض', 'View')}${ICONS.arrow}</button></span></div>`; }).join('')}
-          </div>` : stage ? empty(T('لا توجد مهام في هذه المرحلة', 'No tasks in this stage'), T('تظهر هنا مهام المرحلة عندما يضيفها الفريق.', 'The stage tasks appear here when the team adds them.')) : empty(T('لم يضف قائد الفريق مهامًا بعد', 'The Team Leader has not added tasks yet'), T('تظهر هنا مهام المشروع وحالتها عندما يضيفها الفريق.', 'The project tasks and their status appear here when the team adds them.'))}`;
+          <div class="tasks-row tasks-row--head sv-task-row" role="row"><span role="columnheader">${T('المهمة', 'Task')}</span><span role="columnheader">${T('المرحلة', 'Stage')}</span><span role="columnheader">${T('المسؤول', 'Assigned to')}</span><span role="columnheader">${T('الأولوية', 'Priority')}</span><span role="columnheader">${T('الحالة', 'Status')}</span><span role="columnheader">${T('تاريخ التسليم', 'Due date')}</span><span role="columnheader"><span class="visually-hidden">${T('عرض', 'View')}</span></span></div>
+          ${rows.map(({ t, i }) => { const s = TASK_STATUS(t); return `<div class="tasks-row sv-task-row" role="row"><div class="tasks-row__main" role="cell"><strong>${esc(L(t.title))}</strong></div><span class="sv-task-stage" role="cell">${esc(t.stageName || '—')}</span><span role="cell">${esc(person(t.who))}</span><span role="cell">${esc(PRIORITY[t.priority] ? L(PRIORITY[t.priority]) : '—')}</span><span role="cell">${pill(s.cls, s.label)}</span><span class="${isOverdue(t) ? 'tasks-row__due--late' : ''}" role="cell">${fmtDate(t.due)}</span><span role="cell"><button class="tasks-row__open" data-open-task="${i}" type="button">${T('عرض', 'View')}${ICONS.arrow}</button></span></div>`; }).join('')}
+          </div>` : stage ? empty(T('لا توجد مهام في هذه المرحلة', 'No tasks in this stage'), T('تظهر هنا مهام المرحلة عندما يضيفها الفريق.', 'The stage tasks appear here when the team adds them.')) : empty(T('لم يضف قائد الفريق مهامًا بعد', 'The Team Leader has not added tasks yet'), T('تظهر هنا مهام المشروع وحالتها عندما يضيفها الفريق.', 'The project tasks and their status appear here when the team adds them.'))}`, filterBox);
       },
       files() {
         const files = db.files.filter((f) => f.project === p.id);
-        return files.length ? fileTable(files, false) : empty(T('لا توجد ملفات في هذا المشروع', 'No files in this project'), T('تظهر هنا ملفات المشروع عندما يرفعها الفريق.', 'The project files appear here when the team uploads them.'));
+        return card(T('الملفات', 'Files'), T('ملفات المشروع وحالة مراجعتها، ومن رفعها، والمرحلة التابعة لها.', 'The project files, their review status, who uploaded them and their stage.'), files.length ? fileTable(files, false) : empty(T('لا توجد ملفات في هذا المشروع', 'No files in this project'), T('تظهر هنا ملفات المشروع عندما يرفعها الفريق.', 'The project files appear here when the team uploads them.')));
       },
       feedback() {
         const list = db.feedback.filter((f) => f.project === p.id);
@@ -654,6 +673,7 @@
       qsa('[data-new-feedback]', body).forEach((b) => b.addEventListener('click', () => openFeedback(p.id, () => show('feedback'))));
       qsa('[data-stage-tasks]', body).forEach((b) => b.addEventListener('click', () => { stageFilter = b.dataset.stageTasks; show('tasks'); }));
       qsa('[data-all-tasks]', body).forEach((b) => b.addEventListener('click', () => { stageFilter = ''; show('tasks'); }));
+      qsa('[data-stage-select]', body).forEach((sel) => sel.addEventListener('change', () => { stageFilter = sel.value; show('tasks'); }));
       bindMeetingActions(body, () => show(tab));
       history.replaceState(null, '', `?p=${encodeURIComponent(p.id)}&tab=${tab}`);
     }
@@ -666,13 +686,13 @@
     const scope = f.scope === 'DOCUMENT' ? `${L(SCOPE.DOCUMENT)}: ${f.fileName || '—'}` : f.scope === 'TASK' ? `${L(SCOPE.TASK)}: ${f.taskName || '—'}` : f.scope === 'STAGE' ? `${L(SCOPE.STAGE)}: ${f.stageName || '—'}` : T('المشروع كامل', 'The whole project');
     const decision = f.status && REVIEW[f.status] ? ` · ${L(REVIEW[f.status].label)}` : '';
     const pr = project(f.project);
-    return `<li>${pr ? `<span class="sv-feed__project">${esc(L(pr.name))}</span>` : ''}<div class="sv-feed__meta"><strong>${esc(person(f.by))}</strong><span>${fmtDate(f.date)}</span><span class="sv-feed__scope">${esc(scope)}${esc(decision)}</span></div>${f.text ? `<p>${esc(f.text)}</p>` : ''}</li>`;
+    return `<li>${pr ? `<span class="sv-feed__project">${esc(L(pr.name))}</span>` : ''}<time class="sv-feed__date">${fmtDate(f.date)}</time><div class="sv-feed__meta"><strong>${esc(person(f.by))}</strong><span class="sv-feed__scope">${esc(scope)}${esc(decision)}</span></div>${f.text ? `<p>${esc(f.text)}</p>` : ''}</li>`;
   };
 
   function fileTable(files, withProject) {
     return `<div class="sv-table" role="table" aria-label="${T('الملفات', 'Files')}">
-      <div class="sv-row sv-row--head sv-row--files${withProject ? ' sv-row--files-p' : ''}" role="row"><span role="columnheader">${T('الملف', 'File')}</span>${withProject ? `<span role="columnheader">${T('المشروع', 'Project')}</span>` : ''}<span role="columnheader">${T('المسؤول', 'Responsible')}</span><span role="columnheader">${T('التاريخ', 'Date')}</span><span role="columnheader">${T('حالة المراجعة', 'Review status')}</span><span role="columnheader"><span class="visually-hidden">${T('مراجعة', 'Review')}</span></span></div>
-      ${files.map((f) => `<div class="sv-row sv-row--files${withProject ? ' sv-row--files-p' : ''}" role="row"><span role="cell" class="sv-row__file">${fileIcon(f)}<strong>${esc(L(f.name))}</strong></span>${withProject ? `<span role="cell">${esc(L(project(f.project).name))}</span>` : ''}<span role="cell">${esc(person(f.by))}</span><span role="cell">${fmtDate(f.date)}</span><span role="cell">${reviewPill(f)}</span><span role="cell"><button class="tasks-row__open" data-file="${esc(f.id)}" type="button">${D.WAITING_REVIEW.includes(f.status) ? T('مراجعة', 'Review') : T('عرض', 'View')}${ICONS.arrow}</button></span></div>`).join('')}
+      <div class="sv-row sv-row--head sv-row--files${withProject ? ' sv-row--files-p' : ''}" role="row"><span role="columnheader">${T('الملف', 'File')}</span>${withProject ? `<span role="columnheader">${T('المشروع', 'Project')}</span>` : ''}<span role="columnheader">${T('المسؤول', 'Responsible')}</span><span role="columnheader">${T('المرحلة', 'Stage')}</span><span role="columnheader">${T('التاريخ', 'Date')}</span><span role="columnheader">${T('حالة المراجعة', 'Review status')}</span><span role="columnheader"><span class="visually-hidden">${T('مراجعة', 'Review')}</span></span></div>
+      ${files.map((f) => `<div class="sv-row sv-row--files${withProject ? ' sv-row--files-p' : ''}" role="row"><span role="cell" class="sv-row__file">${fileIcon(f)}<strong>${esc(L(f.name))}</strong></span>${withProject ? `<span role="cell">${esc(L(project(f.project).name))}</span>` : ''}<span role="cell">${esc(person(f.by))}</span><span role="cell" class="sv-file-stage">${esc(f.stageName || '—')}</span><span role="cell">${fmtDate(f.date)}</span><span role="cell">${reviewPill(f)}</span><span role="cell"><button class="tasks-row__open" data-file="${esc(f.id)}" type="button">${D.WAITING_REVIEW.includes(f.status) ? T('مراجعة', 'Review') : T('عرض', 'View')}${ICONS.arrow}</button></span></div>`).join('')}
     </div>`;
   }
 
@@ -710,7 +730,7 @@
         const p = project(m.project) || { name: '', members: [], leader: null };
         const team = (m.people || []).length >= p.members.length + 1;
         const manage = m.canManage ? `<button aria-label="${T('تعديل', 'Edit')}" class="sv-icon-btn" data-edit-meeting="${esc(m.id)}" title="${T('تعديل', 'Edit')}" type="button"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16v4Z"></path></svg></button><button aria-label="${T('إلغاء الاجتماع', 'Cancel meeting')}" class="sv-icon-btn sv-icon-btn--danger" data-cancel-meeting="${esc(m.id)}" title="${T('إلغاء الاجتماع', 'Cancel meeting')}" type="button"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"></path></svg></button>` : '';
-        const join = m.canJoin ? `<a class="meeting-action-button meeting-action-button--join" href="meeting-prejoin.html?id=${encodeURIComponent(m.id)}">${T('انضمام', 'Join')}</a>` : `<span class="sv-meeting-state" title="${T('يُفتح الانضمام قبل الموعد بقليل', 'Joining opens shortly before the start')}">${T('مجدول', 'Scheduled')}</span>`;
+        const join = m.canJoin ? `<a class="meeting-action-button meeting-action-button--join" href="meeting-prejoin.html?id=${encodeURIComponent(m.id)}">${T('انضمام', 'Join')}</a>` : `<span class="app-chip app-chip--muted sv-meeting-opens" title="${T('يُفتح الانضمام قبل الموعد بنصف ساعة', 'Joining opens half an hour before the start')}">${m.opensAt ? T(`يُفتح ${UI.fmtTime(m.opensAt)}`, `Opens ${UI.fmtTime(m.opensAt)}`) : T('مجدول', 'Scheduled')}</span>`;
         const action = m.status === 'CANCELLED' ? `<span class="sv-meeting-state sv-meeting-state--cancelled">${T('ملغي', 'Cancelled')}</span>`
           : m.upcoming ? `${join}${manage}`
           : `<button class="meeting-action-button meeting-action-button--notes" data-notes="${esc(m.id)}" type="button">${T('عرض الملاحظات', 'View notes')}</button>`;
@@ -745,27 +765,37 @@
       <section class="task-drawer__block"><h3>${T('المدعوون', 'Invitees')}</h3>${people ? `<ul class="meeting-details__people">${people}</ul>` : '<p>—</p>'}</section>
       ${m.agenda ? `<section class="task-drawer__block"><h3>${T('جدول الأعمال', 'Agenda')}</h3><p>${esc(m.agenda)}</p></section>` : ''}
       <section class="task-drawer__block"><h3>${T('ملاحظاتي على الاجتماع', 'My meeting notes')}</h3><p class="sv-muted sv-notes-hint">${T('تظهر ملاحظاتك لطلاب الفريق للقراءة فقط، وملاحظات الطلاب خاصة بهم.', 'The team students can read your notes (read-only); their own notes stay private.')}</p>
+      <div id="svNotesSaved" hidden><ul class="task-cards"><li class="task-card"><div class="task-comment__meta"><b>${esc(UI.personName(S.user || {}))}</b><time id="svNotesSavedAt"></time></div><p id="svNotesSavedText" style="white-space:pre-line"></p></li></ul>${cancelled ? '' : `<button class="team-link sv-notes-edit" type="button" id="svNotesEdit">${T('تعديل الملاحظات', 'Edit the notes')}</button>`}</div>
       ${cancelled ? `<p id="svNotesText" style="white-space:pre-line">${T('جارٍ التحميل…', 'Loading…')}</p>` : `<form class="sv-inline-form sv-notes-form" id="svNotesForm"><label class="visually-hidden" for="svNotesInput">${T('ملاحظات الاجتماع', 'Meeting notes')}</label><textarea id="svNotesInput" maxlength="20000" rows="6" placeholder="${T('اكتب ملاحظاتك على الاجتماع…', 'Write your notes on the meeting…')}" disabled></textarea><small class="field-error" hidden>${T('اكتب الملاحظات أولًا', 'Write the notes first')}</small><div class="sv-notes-actions"><button class="sv-btn" type="submit">${T('حفظ', 'Save')}</button><button class="sv-btn sv-btn--ghost" data-notes-cancel type="button">${T('إلغاء', 'Cancel')}</button></div></form>`}
       <small class="sv-muted" id="svNotesMeta"></small></section>`);
     const form = qs('#svNotesForm'), input = qs('#svNotesInput'), text = qs('#svNotesText'), meta = qs('#svNotesMeta');
-    let saved = '';
+    let saved = ''; let savedAt = null;
+    // QA 41: saved notes show as a bordered card (as the students see them); "edit" opens the box
+    const showSaved = (on) => {
+      const box = qs('#svNotesSaved'); if (!box) return;
+      box.hidden = !on || !saved; if (form) form.hidden = on && !!saved;
+      qs('#svNotesSavedText').textContent = saved; qs('#svNotesSavedAt').textContent = savedAt ? fmtDate(dayOf(savedAt)) : '';
+      if (text && saved) text.hidden = true;
+    };
     try {
       const n = await Api.get(`/meetings/${encodeURIComponent(id)}/notes`);
-      saved = (n && n.exists && n.content) || '';
+      saved = (n && n.exists && n.content) || ''; savedAt = n && n.exists ? n.updatedAt : null;
       if (text) text.textContent = saved || T('لم تُكتب ملاحظات.', 'No notes were written.');
       if (input) { input.value = saved; input.disabled = false; }
       meta.textContent = n && n.exists ? `${T('آخر تحديث', 'Last updated')}: ${fmtDate(dayOf(n.updatedAt))}` : '';
+      showSaved(true);
     } catch (e) { if (text) text.textContent = Api.message(e); else meta.textContent = Api.message(e); }
     if (!form) return;
+    qs('#svNotesEdit')?.addEventListener('click', () => { showSaved(false); qs('#svNotesSaved').hidden = true; form.hidden = false; input.focus(); });
     // "cancel" puts back what was saved
-    qs('[data-notes-cancel]', form).addEventListener('click', () => { input.value = saved; input.classList.remove('is-invalid'); form.querySelector('.field-error').hidden = true; });
+    qs('[data-notes-cancel]', form).addEventListener('click', () => { input.value = saved; input.classList.remove('is-invalid'); form.querySelector('.field-error').hidden = true; showSaved(true); });
     form.addEventListener('submit', (e) => {
       e.preventDefault();
       const v = input.value.trim(); const err = form.querySelector('.field-error');
       input.classList.toggle('is-invalid', !v); err.hidden = !!v;
       if (!v) { input.focus(); return; }
       act(form.querySelector('[type="submit"]'), () => Api.put(`/meetings/${encodeURIComponent(id)}/notes`, { content: v }), () => {
-        saved = v; meta.textContent = `${T('آخر تحديث', 'Last updated')}: ${fmtDate(dayOf(new Date()))}`;
+        saved = v; savedAt = new Date(); meta.textContent = `${T('آخر تحديث', 'Last updated')}: ${fmtDate(dayOf(new Date()))}`; showSaved(true);
         m.hasNotes = true; toast(T('حُفظت ملاحظات الاجتماع.', 'Meeting notes saved.'));
       });
     });
@@ -977,8 +1007,9 @@
     };
     const lock = (on) => qsa('#svAiForm input, #svAiForm textarea, #svAiForm button, #svAiPrompts button').forEach((el) => { el.disabled = on; });
     const greet = () => {
-      if (!sel.value) { lock(true); thread.innerHTML = empty(T('اختر المشروع', 'Choose the project'), T('اختر مشروعًا من القائمة ليلخّصه المساعد ويجيب عن أسئلتك حوله.', 'Choose a project from the list for the assistant to summarise it and answer your questions.')); return; }
-      lock(false); thread.innerHTML = ''; say('ai', `<p>${T(`يلخّص لك المساعد مشروع "${esc(L(project(sel.value).name))}": فكرته، وأين وصل الفريق، والمهام المكتملة والمتبقية والمتأخرة، ونسبة الإنجاز، وأعضاء الفريق. اختر أحد الأسئلة المقترحة أو اكتب سؤالك.`, `The assistant summarises "${esc(L(project(sel.value).name))}" for you: its idea, where the team is, the completed, remaining and overdue tasks, the completion and the team members. Choose a suggested question or type your own.`)}</p>`); };
+      // QA 42: before a project is chosen, the assistant greets the supervisor in its own message
+      if (!sel.value) { lock(true); thread.innerHTML = ''; say('ai', `<p>${T('مرحبًا بك، أنا المساعد الذكي في منصة تممها. أساعدك في متابعة المشاريع التي تشرف عليها، من خلال تلخيص المشروع، ومتابعة سير المراحل والمهام، وقياس مدى توافق المشروع مع متطلبات الدليل.', 'Welcome, I am the smart assistant of the Tammha platform. I help you follow the projects you supervise: a summary of the project, how its stages and tasks are going, and how well it meets the handbook requirements.')}</p><p>${T('للبدء، يُرجى اختيار المشروع من القائمة الجانبية.', 'To begin, please choose the project from the side list.')}</p>`); return; }
+      lock(false); thread.innerHTML = ''; say('ai', (() => { const n = esc(L(project(sel.value).name)); const me = esc(UI.personName(S.user || {})); return `<p>${T(`أهلًا ${me}، أنا المساعد الذكي في تممها.<br>أنت الآن في مشروع «${n}».<br>أقدر ألخّص لك المشروع، وأوضح أين وصل الفريق، والمهام المكتملة والمتبقية والمتأخرة، ومدى تغطية المشروع لمتطلبات الدليل. اختر سؤالًا جاهزًا أو اكتب سؤالك.`, `Hello ${me}, I am the Tammha smart assistant.<br>You are now in the project "${n}".<br>I can summarise the project, show where the team is, the completed, remaining and overdue tasks, and how well the project covers the handbook requirements. Choose a suggested question or type your own.`)}</p>`; })()); };
     qsa('[data-ai]').forEach((b) => b.addEventListener('click', () => {
       const pr = PROMPTS.find(([k]) => k === b.dataset.ai);
       ask(b.textContent, pr && pr[2] ? L(pr[2]) : '', b.dataset.ai !== 'handbook');

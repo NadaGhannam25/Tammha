@@ -17,6 +17,8 @@
   $('toggleCamera').onclick = () => { cam = !cam; save(); renderDevice($('toggleCamera'), cam, T('الكاميرا تعمل', 'Camera is on'), T('الكاميرا غير مفعلة', 'Camera is off'), 'cameraStatus'); video.hidden = !cam; avatar.hidden = cam; (cam ? ensureStream() : Promise.resolve(stream)).then((st) => st && st.getVideoTracks().forEach((t) => { t.enabled = cam; })); };
   $('joinMeetingNow').addEventListener('click', () => { save(); if (stream) stream.getTracks().forEach((t) => t.stop()); });
   save();
+  // QA 41: the room link carries the meeting id from the start (a quick tap on iPad opened the room without it)
+  if (id) $('joinMeetingNow').href = `meeting-room.html?id=${encodeURIComponent(id)}`;
   S.ready.then(async () => {
     const back = S.user.role === 'SUPERVISOR' ? 'supervisor-meetings.html' : 'meetings.html';
     document.querySelector('.prejoin-v43-back').href = back;

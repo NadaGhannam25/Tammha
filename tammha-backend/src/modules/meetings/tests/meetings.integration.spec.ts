@@ -218,8 +218,11 @@ describe('Meetings + LiveKit (integration, fake LiveKit credentials)', () => {
         new Date(res.body.endsAt).getTime() -
           new Date(res.body.scheduledAt).getTime(),
       ).toBe(45 * MIN);
-      // QA review 3: joinable as soon as it is scheduled
-      expect(res.body.join).toMatchObject({ isOpen: true });
+      // QA review 41: the room opens half an hour before the start (this one is in 2 hours)
+      expect(res.body.join).toMatchObject({ isOpen: false });
+      expect(new Date(res.body.join.opensAt).getTime()).toBe(
+        new Date(res.body.scheduledAt).getTime() - 30 * MIN,
+      );
 
       // P11 meeting notifications: everyone except the organiser
       expect(notesOf('alice')).toHaveLength(0);
@@ -758,17 +761,19 @@ describe('Meetings + LiveKit (integration, fake LiveKit credentials)', () => {
           scheduledAt: inMinutes(24 * 60),
         }).expect(201)
       ).body.id;
-      // QA review 3: a scheduled meeting can be joined at once
-      await token('bob', later).expect(200);
-      // a row created before the change opens 15 minutes before the start
-      meetingRow(later).createdAt = null;
+      // QA review 41: the room opens half an hour before the start
       const early = await token('bob', later).expect(409);
       expect(early.body.code).toBe('MEETING_NOT_OPEN_YET');
       expect(new Date(early.body.details.opensAt).getTime()).toBe(
-        meetingRow(later).scheduledAt.getTime() - 15 * MIN,
+        meetingRow(later).scheduledAt.getTime() - 30 * MIN,
       );
-
-      meetingRow(later).scheduledAt = new Date(Date.now() - 3 * HOUR); // 60 min + 30 min grace are over
+      meetingRow(later).scheduledAt = new Date(Date.now() + 29 * MIN);
+      await token('bob', later).expect(200);
+      // still running (60 minutes, started 59 minutes ago): it can be joined
+      meetingRow(later).scheduledAt = new Date(Date.now() - 59 * MIN);
+      await token('bob', later).expect(200);
+      // over by a minute: no grace any more
+      meetingRow(later).scheduledAt = new Date(Date.now() - 61 * MIN);
       expect((await token('bob', later).expect(409)).body.code).toBe(
         'MEETING_ENDED',
       );

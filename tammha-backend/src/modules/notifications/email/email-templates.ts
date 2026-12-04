@@ -166,9 +166,9 @@ export function renderNotificationEmail(input: {
     case NotificationType.SUPERVISION_RESPONDED:
       if (kind === 'supervision_accepted') {
         set(
-          'تم قبول طلب الإشراف',
+          'قبول طلب الإشراف',
           'Supervision Request Accepted',
-          `وافق ${person} على الإشراف على مشروع ${label(project)}.`,
+          `تمت الموافقة على طلب الإشراف على مشروع ${label(project)} من ${person}.`,
           `${person} accepted the supervision request for ${quote(project)}.`,
           'عرض المشروع',
           'View Project',

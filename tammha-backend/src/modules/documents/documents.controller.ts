@@ -31,7 +31,11 @@ import { JwtAuthGuard } from '@modules/auth/guards/jwt-auth.guard';
 import { Roles, RolesGuard } from '@modules/auth/guards/roles.guard';
 
 import { UpdateDocumentDto } from './dto/update-document.dto';
-import { CreateVersionDto, UploadDocumentDto } from './dto/upload-document.dto';
+import {
+  CreateLinkDocumentDto,
+  CreateVersionDto,
+  UploadDocumentDto,
+} from './dto/upload-document.dto';
 import { DocumentQueryDto } from './dto/document-query.dto';
 import {
   DocumentDetailsDto,
@@ -120,6 +124,27 @@ export class DocumentsController {
     @UploadedFile() file: UploadedDocumentFile | undefined,
   ) {
     return this.documentsService.upload(user, dto, file);
+  }
+
+  @Post('link')
+  @Roles([UserRole.STUDENT])
+  @ApiOperation({
+    summary:
+      'Add a link (e.g. GitHub, Figma) to the project files (students of the project team)',
+    description:
+      'Kept with the project files like a document (fileType "text/uri-list", no stored object, no storage quota). ' +
+      'Opening it returns the address itself as signedUrl.',
+  })
+  @ApiCreatedResponse({ type: DocumentViewDto })
+  @ApiResponse({
+    status: 400,
+    description: 'Validation error (url must start with http:// or https://)',
+  })
+  createLink(
+    @CurrentUser() user: AuthUser,
+    @Body() dto: CreateLinkDocumentDto,
+  ) {
+    return this.documentsService.createLink(user, dto);
   }
 
   @Get()

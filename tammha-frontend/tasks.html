@@ -7,17 +7,17 @@
 <meta content="width=device-width, initial-scale=1.0" name="viewport"/>
 <meta content="مهام المشروع في منصة تممها" name="description"/>
 <title data-en="Tasks">المهام</title><link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32.png"/><link rel="icon" type="image/png" sizes="192x192" href="assets/favicon-192.png"/><link rel="apple-touch-icon" href="assets/apple-touch-icon.png"/>
-<link href="style.css?v=qa40" rel="stylesheet"/>
-<link href="ltr.css?v=qa40" rel="stylesheet"/>
-<link href="loader.css?v=qa40" rel="stylesheet"/>
-<script src="i18n-en.js?v=qa40"></script>
-<script src="i18n.js?v=qa40"></script>
-<script src="loader.js?v=qa40"></script>
-<script src="config.js?v=qa40"></script>
-<script src="api.js?v=qa40"></script>
-<script src="session.js?v=qa40"></script>
-<script src="domain.js?v=qa40"></script>
-<link href="app.css?v=qa40" rel="stylesheet"/>
+<link href="style.css?v=qa43" rel="stylesheet"/>
+<link href="ltr.css?v=qa43" rel="stylesheet"/>
+<link href="loader.css?v=qa43" rel="stylesheet"/>
+<script src="i18n-en.js?v=qa43"></script>
+<script src="i18n.js?v=qa43"></script>
+<script src="loader.js?v=qa43"></script>
+<script src="config.js?v=qa43"></script>
+<script src="api.js?v=qa43"></script>
+<script src="session.js?v=qa43"></script>
+<script src="domain.js?v=qa43"></script>
+<link href="app.css?v=qa43" rel="stylesheet"/>
 </head>
 <body class="tasks-page" data-app-role="STUDENT">
 <div class="app-shell">
@@ -149,6 +149,7 @@
 <div><dt>المرحلة</dt><dd id="taskDrawerStage"></dd></div>
 <div><dt>الأولوية</dt><dd id="taskDrawerPriority"></dd></div>
 <div><dt>الموعد</dt><dd id="taskDrawerDeadline"></dd></div>
+<div hidden id="taskReviewFact"><dt data-en="Supervisor approval">اعتماد المشرف</dt><dd id="taskDrawerReview"></dd></div>
 </dl>
 <section class="task-drawer__block"><h3>الوصف</h3><p id="taskDrawerDescription"></p></section>
 <section class="task-drawer__block" hidden id="taskEditBlock"><h3>تعديل المهمة</h3>
@@ -167,8 +168,9 @@
 <label class="task-attach__upload"><input hidden id="taskAttachFile" multiple type="file"/><span>رفع ملف من جهازك</span></label>
 </div>
 </div>
+<div class="task-review-req" hidden id="taskReviewReq"><label for="taskReviewNote"><span data-en="Message to the supervisor">رسالة للمشرف</span><span class="req-star" aria-hidden="true">*</span></label><textarea id="taskReviewNote" maxlength="2000" rows="3" placeholder="مثال: رفعنا نسختين من الملف، نأمل مراجعتهما وإفادتنا بالأنسب." data-en-placeholder="e.g. We uploaded two versions; please tell us which one fits better."></textarea><small class="field-error" hidden id="taskReviewNoteError" data-en="Write a message to the supervisor">اكتب رسالة للمشرف</small><button class="task-review-btn" id="taskReviewSend" type="button" data-en="Ask the supervisor to review">طلب مراجعة من المشرف</button></div>
 </section>
-<section class="task-drawer__block task-feedback" id="taskFeedbackBlock"><h3>ملاحظات المشرف</h3><ul class="task-feedback__list task-cards" id="taskFeedbackList"></ul></section>
+<section class="task-drawer__block task-feedback" id="taskFeedbackBlock"><h3>ملاحظات المشرف</h3><ul class="task-cards task-review-card" id="taskReviewCard"></ul><ul class="task-feedback__list task-cards" id="taskFeedbackList"></ul></section>
 <section class="task-drawer__block"><h3>التعليقات <span class="task-drawer__count" id="taskCommentCount"></span></h3><ul class="task-drawer__comments task-cards" id="taskDrawerComments"></ul>
 <form class="task-comment-form" id="taskCommentForm" novalidate><label class="visually-hidden" for="taskCommentText">تعليق جديد</label><textarea id="taskCommentText" maxlength="2000" placeholder="اكتب تعليقًا لأعضاء الفريق…" rows="2"></textarea><small class="field-error" hidden id="taskCommentError">اكتب التعليق أولًا</small><button class="task-comment-form__send" type="submit">إضافة تعليق</button></form>
 </section>
@@ -200,7 +202,7 @@
 <footer class="footer projects-footer">جميع الحقوق محفوظة لتممها ©2026</footer>
 </main>
 </div>
-<script src="tasks.js?v=qa40"></script>
-<script src="script.js?v=qa40"></script>
+<script src="tasks.js?v=qa43"></script>
+<script src="script.js?v=qa43"></script>
 </body>
 </html>

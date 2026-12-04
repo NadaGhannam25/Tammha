@@ -135,7 +135,8 @@
     if (!isLeader) return;
     $('taskEditAssignee').innerHTML = `<option value="">${esc(T('غير مُسنَدة', 'Unassigned'))}</option>` + members.map((m) => `<option value="${esc(m.userId)}"${m.userId === task.assigneeId ? ' selected' : ''}>${esc(m.label)}</option>`).join('');
     $('taskEditStage').innerHTML = `<option value="">${esc(T('بدون مرحلة', 'No stage'))}</option>` + stages.map((st) => `<option value="${esc(st.id)}"${st.id === task.stageId ? ' selected' : ''}>${esc(st.title)}</option>`).join('');
-    $('taskEditDue').value = task.due || '';
+    // the date picker shows the Arabic date and keeps the ISO date in data-iso (QA 41)
+    $('taskEditDue').dataset.iso = task.due || ''; $('taskEditDue').value = task.due ? UI.fmtDate(task.due) : '';
   }
   async function renderFeedback(task) {
     const list = $('taskFeedbackList');
@@ -169,18 +170,49 @@
   function drawFiles(task) {
     const list = $('taskDrawerFiles'); const edit = canEditTask(task);
     const rows = [
-      ...attached.filter((a) => !removed.has(a.id)).map((a) => `<li class="task-file"><img alt="" src="${fileIcon(a.fileName)}"/><span class="task-file__name"><strong dir="auto">${esc(a.title)}</strong><small dir="auto">${esc(a.fileName)} · ${esc(UI.fmtSize(a.fileSize))}</small></span>
+      ...attached.filter((a) => !removed.has(a.id)).map((a) => `<li class="task-file${a.approved ? ' is-approved' : ''}"><img alt="" src="${fileIcon(a.fileName)}"/><span class="task-file__name"><strong dir="auto">${esc(a.title)}${a.approved ? ` <span class="task-file__ok">${esc(T('معتمد', 'Approved'))}</span>` : ''}</strong><small dir="auto">${esc(a.fileName)} · ${esc(UI.fmtSize(a.fileSize))}</small></span>
         <button class="team-link" type="button" data-open-doc="${esc(a.documentId)}">${esc(T('فتح', 'Open'))}</button>${edit ? `<button class="team-link team-link--danger" type="button" data-detach="${esc(a.id)}">${esc(T('إزالة', 'Remove'))}</button>` : ''}</li>`),
       ...pendingDocs.map((d) => `<li class="task-file is-pending"><img alt="" src="${fileIcon(d.fileName)}"/><span class="task-file__name"><strong dir="auto">${esc(d.title)}</strong><small dir="auto">${esc(d.fileName || '')}</small></span><button class="team-link team-link--danger" type="button" data-unpick-doc="${esc(d.id)}">${esc(T('إزالة', 'Remove'))}</button></li>`),
       ...pendingFiles.map((f, i) => `<li class="task-file is-pending"><img alt="" src="${fileIcon(f.name)}"/><span class="task-file__name"><strong dir="auto">${esc(f.name)}</strong><small>${esc(UI.fmtSize(f.size))}</small></span><button class="team-link team-link--danger" type="button" data-unpick-file="${i}">${esc(T('إزالة', 'Remove'))}</button></li>`)
     ];
     list.innerHTML = rows.length ? rows.join('') : `<li class="task-drawer__none">${esc(T('لا توجد مرفقات لهذه المهمة.', 'This task has no attachments.'))}</li>`;
+    drawReview(task);
     if (!edit) return;
     const linked = new Set([...attached.filter((a) => !removed.has(a.id)).map((a) => a.documentId), ...pendingDocs.map((d) => d.id)]);
     const free = (projectDocs || []).filter((d) => !linked.has(d.id));
     $('taskAttachSelect').innerHTML = `<option value="">${esc(free.length ? T('اختر ملفًا من ملفات المشروع', 'Choose a project file') : T('لا توجد ملفات أخرى في المشروع', 'No other project files'))}</option>` + free.map((d) => `<option value="${esc(d.id)}">${esc(d.title)} — ${esc(d.fileName || '')}</option>`).join('');
     $('taskAttachSelect').disabled = !free.length;
+    $('taskAttachSelect').hidden = !free.length; // QA 41: no empty "no other files" box
   }
+  // ----- QA 41: supervisor review of the task's files -----
+  let review = null;
+  function drawReview(task) {
+    const fact = $('taskReviewFact'); const dd = $('taskDrawerReview'); const card = $('taskReviewCard');
+    const st = review && review.status;
+    fact.hidden = !st || st === 'NONE';
+    dd.textContent = st === 'APPROVED' ? T('معتمد', 'Approved') : st === 'REQUESTED' ? T('بانتظار مراجعة المشرف', 'Waiting for the supervisor') : '';
+    dd.className = st === 'APPROVED' ? 'is-approved' : st === 'REQUESTED' ? 'is-waiting' : '';
+    card.innerHTML = review && review.note ? `<li class="task-card"><div class="task-comment__meta"><b>${esc(UI.personName(review.requestedBy))}</b><small class="task-card__tag">${esc(T('طلب مراجعة', 'Review request'))}</small><time>${esc(UI.fmtDateTime(review.requestedAt))}</time></div><p>${esc(review.note)}</p></li>` : '';
+    const saved = attached.filter((a) => !removed.has(a.id));
+    // ask when nothing is waiting; after an approval, again only for a file added later
+    const newer = st === 'APPROVED' && saved.some((a) => !a.approved && review.approvedAt && new Date(a.createdAt) > new Date(review.approvedAt));
+    $('taskReviewReq').hidden = !(task && saved.length && (w.supervisors || []).length && (!st || st === 'NONE' || newer));
+  }
+  async function loadReview(task) {
+    review = null; drawReview(task);
+    try { const r = await Api.get(`/tasks/${encodeURIComponent(task.id)}/review`); if (current === task) { review = r; drawReview(task); } } catch (e) { /* the drawer works without it */ }
+  }
+  $('taskReviewNote').addEventListener('input', () => { if ($('taskReviewNote').value.trim()) { $('taskReviewNote').classList.remove('is-invalid'); $('taskReviewNoteError').hidden = true; } });
+  $('taskReviewSend').addEventListener('click', () => {
+    const task = current; if (!task) return;
+    const note = $('taskReviewNote').value.trim();
+    if (!note) { $('taskReviewNote').classList.add('is-invalid'); $('taskReviewNoteError').hidden = false; $('taskReviewNote').focus(); return; }
+    UI.busy($('taskReviewSend'), async () => {
+      review = await Api.post(`/tasks/${encodeURIComponent(task.id)}/review`, { note });
+      $('taskReviewNote').value = ''; attached = await Api.get(`/tasks/${encodeURIComponent(task.id)}/attachments`);
+      drawFiles(task); UI.toast(T('أُرسل طلب المراجعة إلى المشرف.', 'The review request was sent to the supervisor.'), 'success');
+    });
+  });
   async function renderAttachments(task) {
     const list = $('taskDrawerFiles');
     list.innerHTML = `<li class="task-drawer__none">${esc(T('جارٍ التحميل…', 'Loading…'))}</li>`;
@@ -239,7 +271,8 @@
     $('taskDrawerStage').textContent = task.stage || (task.source === 'AI_SUGGESTION' ? T('من دليل المشروع', 'From the project handbook') : '—');
     $('taskDrawerPriority').textContent = PRIORITY_LABEL(task.priority);
     $('taskDrawerDescription').textContent = task.description || T('لا يوجد وصف.', 'No description.');
-    renderStatus(task); renderEditFields(task); renderFeedback(task); loadComments(task); renderAttachments(task);
+    $('taskReviewNote').value = ''; $('taskReviewNote').classList.remove('is-invalid'); $('taskReviewNoteError').hidden = true;
+    renderStatus(task); renderEditFields(task); renderFeedback(task); loadComments(task); renderAttachments(task); loadReview(task);
     commentText.value = ''; setCommentError(false);
     drawer.hidden = false;
     $('closeTaskDrawer').focus();
@@ -261,7 +294,7 @@
       patch.status = to;
     }
     if (isLeader) {
-      const due = $('taskEditDue').value; const assignee = $('taskEditAssignee').value || null; const stage = $('taskEditStage').value || null;
+      const dueEl = $('taskEditDue'); const due = dueEl.dataset.iso || (/^\d{4}-\d{2}-\d{2}$/.test(dueEl.value) ? dueEl.value : ''); const assignee = $('taskEditAssignee').value || null; const stage = $('taskEditStage').value || null;
       if (!due) { $('taskEditDue').classList.add('is-invalid'); $('taskEditDueError').hidden = false; $('taskEditDue').focus(); return; }
       if (due !== (task.due || '')) patch.dueDate = due;
       if (assignee !== (task.assigneeId || null)) patch.assignedStudentId = assignee;
@@ -290,9 +323,10 @@
   }
   $('taskSave').addEventListener('click', () => saveTask($('taskSave')));
   $('taskComplete').addEventListener('click', () => saveTask($('taskComplete'), { status: 'COMPLETED' }));
-  $('taskEditDue').addEventListener('input', () => { if ($('taskEditDue').value) { $('taskEditDue').classList.remove('is-invalid'); $('taskEditDueError').hidden = true; } });
-  $('taskDelete').addEventListener('click', () => {
-    const task = current; if (!task || !window.confirm(T(`حذف المهمة "${task.name}"؟`, `Delete the task "${task.name}"?`))) return;
+  ['input', 'change'].forEach((ev) => $('taskEditDue').addEventListener(ev, () => { if ($('taskEditDue').value) { $('taskEditDue').classList.remove('is-invalid'); $('taskEditDueError').hidden = true; } }));
+  $('taskDelete').addEventListener('click', async () => {
+    const task = current; if (!task) return;
+    if (!(await UI.confirm({ title: T('حذف المهمة', 'Delete the task'), text: T(`هل أنت متأكد من حذف مهمة «${task.name}»؟ لا يمكن التراجع عن هذا الإجراء.`, `Are you sure you want to delete the task "${task.name}"? This cannot be undone.`) }))) return;
     UI.busy($('taskDelete'), async () => { await Api.del(`/tasks/${task.id}`); tasks = tasks.filter((t) => t.id !== task.id); closeDrawer(); render(); UI.tasksChanged(); UI.toast(T('حُذفت المهمة.', 'Task deleted.'), 'success'); });
   });
 
@@ -401,7 +435,7 @@
       // every student of the team manages the tasks alike (the owner has no extra rights here)
       isLeader = !!(w.viewer?.canManage ?? w.viewer?.isLeader);
       $('openTaskModal').hidden = !isLeader;
-      S.projectSwitcher(document.querySelector('.tasks-section .projects-hero__content'), await S.projects(), w.id, (id) => { location.href = `tasks.html?project=${encodeURIComponent(id)}`; });
+      // QA 41: the project is chosen on the picker page; no second project list in the title bar
       // independent requests run together (not one after another)
       const [m, st] = await Promise.all([
         S.assignees(w), // leader (also yourself) + every active member, from the API

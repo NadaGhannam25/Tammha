@@ -104,8 +104,8 @@ describe('Meeting settings', () => {
       errors: [],
     });
     expect(MEETING_DEFAULTS).toEqual({
-      joinEarlyMinutes: 15,
-      joinGraceMinutes: 30,
+      joinEarlyMinutes: 30,
+      joinGraceMinutes: 0,
     });
     expect(
       readMeetingSettings({ MEETING_JOIN_EARLY_MINUTES: '500' }).errors,

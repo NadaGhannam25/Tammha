@@ -320,6 +320,7 @@ export class SupervisionRequestsService {
           'accepted',
           requestId,
           tx,
+          project.name,
         );
         return this.reload(requestId, tx);
       });
@@ -360,6 +361,7 @@ export class SupervisionRequestsService {
         'rejected',
         requestId,
         tx,
+        project.name,
       );
       return this.reload(requestId, tx);
     });
@@ -377,24 +379,27 @@ export class SupervisionRequestsService {
     outcome: 'accepted' | 'rejected',
     requestId: string,
     db: Db,
+    projectName: string | null = null,
   ) {
     const students = await this.access.getTeamStudentIds(teamId, db);
+    const project = { name: projectName };
     await this.notifications.notify(
       students,
       {
         type: NotificationType.SUPERVISION_RESPONDED,
         title:
           outcome === 'accepted'
-            ? 'Supervisor assigned'
+            ? 'Supervision request accepted'
             : 'Supervision request declined',
         message:
           outcome === 'accepted'
-            ? `${displayName(supervisor.firstName, supervisor.lastName)} is now supervising your project.`
+            ? `${displayName(supervisor.firstName, supervisor.lastName)} accepted the supervision request for "${project?.name ?? ''}".`
             : `${displayName(supervisor.firstName, supervisor.lastName)} declined the supervision request.`,
         data: {
           kind: `supervision_${outcome}`,
           requestId,
           projectId,
+          projectName: project?.name ?? null,
           actorName: displayName(supervisor.firstName, supervisor.lastName),
         },
         dedupeKey: `supervision-${outcome}:${requestId}`,
