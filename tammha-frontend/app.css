@@ -1811,3 +1811,9 @@ label.wz-points{grid-column:1/-1}
   #addFileForm{display:block}
   #addFileForm>.file-drop-zone{height:auto;min-height:0;margin-top:12px}
 }
+
+/* QA 56: "Team members" title with the leader's two options on the same line */
+.team-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.team-head h2{margin:0}
+.team-head__tools{display:flex;gap:4px 14px;flex-wrap:wrap}
+.team-head__tools:empty{display:none}

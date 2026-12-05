@@ -25,7 +25,7 @@
   function row(d) {
     const name = d.fileName || d.title;
     return `<div class="project-files-row" data-doc="${esc(d.id)}" data-file-name="${esc(`${d.title} ${name}`.toLowerCase())}" role="row">
-      <div class="file-name-cell" role="cell"><img alt="${esc(Docs.docFormat(d))}" src="${Docs.docIcon(d)}"/><div><button class="pfile-row__open" type="button" data-doc-action="view"><strong title="${esc(name)}">${esc(d.title)}</strong></button><small dir="auto">${Docs.isLink(d) ? esc(name) : `${esc(name)} · v${esc(d.currentVersion || 1)}`}</small></div></div>
+      <div class="file-name-cell" role="cell"><img alt="${esc(Docs.docFormat(d))}" src="${Docs.docIcon(d)}"/><div><button class="pfile-row__open" type="button" data-doc-action="view"><strong title="${esc(name)}">${esc(d.title)}</strong></button></div></div>
       <span role="cell">${esc(UI.personName(d.uploadedBy))}</span>
       <span class="file-type" role="cell">${esc(Docs.docType(d))}</span>
       <span class="file-stage" role="cell">${esc(d.milestone ? d.milestone.title : '—')}</span>

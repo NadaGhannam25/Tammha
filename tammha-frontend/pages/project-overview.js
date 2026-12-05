@@ -39,19 +39,19 @@
     // the details are edited from "Edit project details" (no pencils on the sections)
     document.querySelectorAll('.overview-edit').forEach((b) => { b.hidden = true; });
     const members = w.team?.members || [];
-    // team: the Team Leader (who created the project, or received the leadership) first with the
-    // badge; under the leader's name the leader sees two small options: add a member, invitation code
+    // team: the Team Leader (who created the project, or received the leadership) first with the badge
     const me = S.user;
     const sorted = [...members].sort((a, b) => (b.teamRole === 'LEADER') - (a.teamRole === 'LEADER'));
     $('ovTeam').innerHTML = sorted.map((m) => {
       const name = UI.personName(m.user); const lead = m.teamRole === 'LEADER';
-      const tools = canManage && lead ? `<span class="team-member__tools">
-          <button class="team-link" type="button" data-team-tool="ovInviteForm" aria-controls="ovInviteForm" aria-expanded="false">${esc(T('+ إضافة عضو', '+ Add member'))}</button>
-          <button class="team-link" type="button" data-team-tool="ovInviteCode" aria-controls="ovInviteCode" aria-expanded="false">${esc(T('رمز الدعوة', 'Invitation code'))}</button></span>` : '';
+      const tools = '';
       const actions = canManage && !lead && m.userId !== me.id ? `<span class="team-member__tools">${isOwner ? `<button class="team-link" type="button" data-make-leader="${esc(m.userId)}">${esc(T('تعيين قائدًا', 'Make leader'))}</button>` : ''}<button class="team-link team-link--danger" type="button" data-remove="${esc(m.userId)}">${esc(T('إزالة', 'Remove'))}</button></span>` : '';
       return `<div class="team-member${lead ? ' is-leader' : ''}">${UI.avatarHtml(m.user, 'team-member__avatar')}
         <div class="team-member__info"><span class="team-member__line"><span class="team-member__name">${esc(name)}</span>${lead ? `<span class="team-badge">${esc(T('قائد الفريق', 'Team Leader'))}</span>` : ''}</span>${tools}${actions}</div></div>`;
     }).join('');
+    // QA 56: the leader's two options sit next to the "Team members" title
+    $('ovTeamHeadTools').innerHTML = canManage ? `<button class="team-link" type="button" data-team-tool="ovInviteForm" aria-controls="ovInviteForm" aria-expanded="false">${esc(T('+ إضافة عضو', '+ Add member'))}</button>
+          <button class="team-link" type="button" data-team-tool="ovInviteCode" aria-controls="ovInviteCode" aria-expanded="false">${esc(T('رمز الدعوة', 'Invitation code'))}</button>` : '';
     $('ovTeamTools').innerHTML = (canManage ? `<form class="team-tool" id="ovInviteForm" hidden novalidate>
           <label class="team-tool__label" for="ovInviteValue">${esc(T('الرقم الجامعي أو البريد الجامعي للزميل', "Classmate's student number or university email"))}</label>
           <div class="team-tool__row"><input id="ovInviteValue" autocomplete="off" placeholder="${esc(T('مثال: 441234567', 'e.g. 441234567'))}"/><button class="app-btn app-btn--primary" type="submit">${esc(T('إرسال دعوة', 'Send invitation'))}</button></div>
