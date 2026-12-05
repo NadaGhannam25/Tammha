@@ -23,7 +23,7 @@ export interface AiSupportSettings {
 }
 
 export const AI_SUPPORT_DEFAULTS: AiSupportSettings = {
-  userHourlyLimit: 30, // QA 51: the daily limit (30) is the one that counts
+  userHourlyLimit: 100, // QA 53: above the daily limit, so a student only meets the daily limit (no wrong "try in an hour")
   userDailyLimit: 30,
   projectDailyLimit: 90,
   maxOutputTokens: 4096,

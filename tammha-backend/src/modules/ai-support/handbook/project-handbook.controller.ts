@@ -97,7 +97,7 @@ export class ProjectHandbookController {
   )
   @ApiConsumes('multipart/form-data')
   @ApiOperation({
-    summary: 'Upload or replace the project handbook (team leader only)',
+    summary: 'Upload or replace the project handbook (any student in the team)',
     description:
       'Text-based PDF, max HANDBOOK_MAX_FILE_MB (default 20 MB). Each upload is a new version. Answers 202 ' +
       'with state PROCESSING; poll GET until READY or FAILED (a HANDBOOK_PROCESSED notification is also sent). ' +
@@ -158,7 +158,7 @@ export class ProjectHandbookController {
   @Delete('versions/:handbookId')
   @Roles([UserRole.STUDENT])
   @ApiOperation({
-    summary: 'Delete an old or failed handbook version (team leader)',
+    summary: 'Delete an old or failed handbook version (any student in the team)',
     description:
       'Removes the version and its stored PDF permanently. The space is released only after ' +
       'Supabase Storage confirms the removal (`releasedBytes` > 0); if that fails, `releasedBytes` is 0, ' +
@@ -215,7 +215,7 @@ export class ProjectHandbookController {
   @Roles([UserRole.STUDENT])
   @ApiOperation({
     summary:
-      "Use a university's official handbook for this project (team leader)",
+      "Use a university's official handbook for this project (any student in the team)",
     description:
       "Any university can be chosen: this never changes anyone's registered university. The project uses the " +
       "university's current official PDF (setup readiness, summary, task extraction and AI guidance). Uploaded " +
@@ -243,7 +243,7 @@ export class ProjectHandbookController {
   @Roles([UserRole.STUDENT])
   @ApiOperation({
     summary:
-      "Stop using the university handbook: use the project's own upload (team leader)",
+      "Stop using the university handbook: use the project's own upload (any student in the team)",
   })
   @ApiOkResponse({ type: ProjectHandbookStateDto })
   clearUniversity(
