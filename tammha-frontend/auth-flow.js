@@ -136,7 +136,7 @@
     const actions = document.getElementById('verifyActions');
     const set = (t, p, html) => { title.textContent = t; text.textContent = p; actions.innerHTML = html || ''; };
     // QA 51: the "could not be verified" state shows its own envelope (red ×)
-    const failVisual = () => { const img = document.querySelector('.auth-flow-visual img'); if (img) img.src = 'assets/email-failed.png'; };
+    const failVisual = () => { const img = document.querySelector('.auth-flow-visual img'); if (img) img.src = 'assets/email-failed-v2.webp'; };
     const signedIn = !!(Api.session() && Api.session().accessToken);
     const continueTo = () => { const u = Api.session()?.user; return u && u.role === 'SUPERVISOR' ? 'supervisor.html' : 'dashboard.html'; };
     if (token) {
