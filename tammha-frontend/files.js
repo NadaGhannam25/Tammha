@@ -19,7 +19,7 @@
     tableBody.innerHTML = files.map((d) => {
       const name = d.fileName || d.title;
       return `<div class="project-files-row" data-doc="${esc(d.id)}" role="row">
-        <div class="file-name-cell" role="cell"><img alt="${esc(Docs.docFormat(d))}" src="${Docs.docIcon(d)}"/><div><strong title="${esc(name)}">${esc(d.title)}</strong><small dir="auto">${esc(name)}</small></div></div>
+        <div class="file-name-cell" role="cell"><img alt="${esc(Docs.docFormat(d))}" src="${Docs.docIcon(d)}"/><div><strong title="${esc(name)}">${esc(d.title)}</strong></div></div>
         <span class="file-project" role="cell">${esc(names[d.projectId] || '')}</span>
         <span class="file-type" role="cell">${esc(Docs.docType(d))}</span>
         <span class="file-status" role="cell">${Docs.statusCell(d.reviewStatus)}</span>

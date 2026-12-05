@@ -113,7 +113,7 @@
   function updateNote() {
     const n = $('wizardHandbookNote'); const u = srcOf() === 'UNIVERSITY' ? uni($('wizardHandbookUniversity').value) : null;
     n.textContent = !u ? '' : !u.handbook ? T(`لم يُضف الدليل الرسمي لـ${uName(u)} إلى المنصة بعد؛ يمكن رفع الدليل يدويًا.`, `The official handbook of ${uName(u)} has not been added to the platform yet; you can upload it manually.`)
-      : !u.isMyUniversity ? T(`استخدام دليل ${uName(u)} لا يغيّر الجامعة المسجلة في حسابك.`, `Using the handbook of ${uName(u)} does not change the university registered in your account.`) : '';
+      : ''; // QA 59: no note when a ready handbook is chosen (the project simply uses that handbook)
     n.hidden = !n.textContent;
   }
   const syncSource = () => { document.querySelectorAll('[data-handbook-source]').forEach((el) => { el.hidden = el.dataset.handbookSource !== srcOf(); }); updateNote(); };
