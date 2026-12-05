@@ -48,7 +48,7 @@
     const visible = tasks.filter((task) => (FILTERS[filter] || FILTERS.all)(task) && inStage(task) && (!query || `${task.name} ${task.description} ${task.assignee} ${task.stage}`.toLowerCase().includes(query)));
     body.innerHTML = visible.map((task) => `
       <div class="tasks-row" role="row">
-        <div class="tasks-row__main" role="cell"><strong>${esc(task.name)}</strong><small>${esc(task.description)}</small></div>
+        <div class="tasks-row__main" role="cell"><strong><bdi>${esc(task.name)}</bdi></strong></div>
         <span class="tasks-row__stage" role="cell">${esc(task.stage || '—')}</span>
         <span role="cell">${esc(task.assignee)}</span>
         <span role="cell">${pillFor(task)}</span>
