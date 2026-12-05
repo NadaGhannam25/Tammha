@@ -1817,3 +1817,20 @@ label.wz-points{grid-column:1/-1}
 .team-head h2{margin:0}
 .team-head__tools{display:flex;gap:4px 14px;flex-wrap:wrap}
 .team-head__tools:empty{display:none}
+
+/* QA 57: the summary tiles show the whole text: long values wrap (the handbook name up to two
+   lines), and the supervisor's e-mail shows in full, in blue, without an underline */
+#ovStrip .ov-tile__value{white-space:normal;overflow:hidden;text-overflow:clip;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;line-height:1.45;overflow-wrap:anywhere}
+#ovStrip .ov-tile__link{white-space:normal;overflow:visible;text-overflow:clip;text-decoration:none;font-weight:600;overflow-wrap:normal;word-break:normal;line-height:1.5}
+/* a long e-mail breaks only before the @ */
+#ovStrip .ov-tile__link:hover{text-decoration:underline}
+
+/* QA 58: space between the "Team members" title row and the first member, both on one edge */
+.team-head{margin-bottom:16px}
+.team-head h2{line-height:1.25}
+.team-head__tools .team-link{font-size:12.5px}
+/* QA 58: "Join the project" sits right under the code field (no empty space between them) */
+#joinForm #joinPreview:empty{display:none}
+#joinForm #joinError:empty{min-height:0;margin:0}
+#joinForm .auth-field{margin-bottom:0}
+#joinForm #joinButton{margin-top:4px}

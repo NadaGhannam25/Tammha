@@ -167,7 +167,7 @@
       : tile(T('دليل المشروع', 'Project handbook'), h.state === 'FAILED' ? T('تعذّرت قراءته', 'Could not be read') : MISSING, '', true);
     box.innerHTML = tile(T('تصنيف المشروع', 'Project category'), cat || MISSING, cat ? '' : edit(T('إضافة التصنيف', 'Add the category')), !cat)
       + tile(T('نوع المشروع', 'Project type'), org || MISSING, org ? '' : edit(T('إضافة النوع', 'Add the type')), !org)
-      + (sup ? tile(T('المشرف الأكاديمي', 'Academic supervisor'), UI.personName(sup), sup.email ? `<a class="ov-tile__link" dir="ltr" href="mailto:${esc(sup.email)}">${esc(sup.email)}</a>` : '')
+      + (sup ? tile(T('المشرف الأكاديمي', 'Academic supervisor'), UI.personName(sup), sup.email ? `<a class="ov-tile__link" dir="ltr" href="mailto:${esc(sup.email)}">${esc(sup.email).replace('@', '<wbr>@')}</a>` : '')
         : `<div class="ov-tile" id="ovSupTile"><span class="ov-tile__label">${esc(T('المشرف الأكاديمي', 'Academic supervisor'))}</span><span class="ov-tile__value is-missing">${esc(T('لا يوجد بعد', 'None yet'))}</span></div>`)
       + guide;
     // the supervisor section below stays only while there is no supervisor (it holds the request)
