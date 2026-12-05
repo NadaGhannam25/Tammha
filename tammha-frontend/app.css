@@ -1799,3 +1799,15 @@ label.wz-points{grid-column:1/-1}
 #projectWizard label.wz-points > span:first-child::after{content:" *";color:#c0392b;font-weight:700}
 .pts-view{margin:0;padding-inline-start:20px}.pts-view li{margin:2px 0}.pts-view li::marker{color:#008bbf}
 .sv-page .pts__dot{background:var(--sv-blue,#5aa9c8)}.sv-page .pts__add{color:var(--sv-blue-text,#2f86a8)}.sv-page .pts__in:focus{border-color:var(--sv-blue,#5aa9c8)}
+
+/* QA 55: "Add file" fits a laptop screen: the fields in one column, the file box in the other
+   (fields on the left in English, on the right in Arabic) */
+#addFileModal .file-modal__dialog{width:min(920px,calc(100vw - 48px));max-height:calc(100vh - 32px);overflow:auto}
+#addFileForm{display:grid;grid-template-columns:1fr 1fr;column-gap:22px;align-items:start}
+#addFileForm>.file-field,#addFileForm>.file-review-option{grid-column:1}
+#addFileForm>.file-drop-zone{grid-column:2;grid-row:1 / span 4;height:100%;min-height:240px;margin:0}
+#addFileForm>.app-field-error,#addFileForm>.file-modal__actions,#addFileForm>input[type=file]{grid-column:1 / -1}
+@media (max-width:760px){
+  #addFileForm{display:block}
+  #addFileForm>.file-drop-zone{height:auto;min-height:0;margin-top:12px}
+}

@@ -78,7 +78,6 @@
     [/^المساحة المستخدمة (\d+) بالمئة$/, (m) => `Storage used ${m[1]} percent`],
     [/^المشرف: (.+) · (\d+) أعضاء$/, (m) => `Supervisor: ${m[1]} · ${m[2]} members`],
     [/^آخر تحديث: (.+?)(?: · (.+))?$/, (m) => `Last updated: ${m[1]}${m[2] ? ` · ${m[2]}` : ''}`],
-    [/^مشروع (.+)$/, (m) => `Project ${m[1]}`],
     [/^من مشروع (.+)\. معاينة تجريبية للملف، ستظهر النسخة الفعلية هنا بعد ربط التخزين بالباك إند\.$/, (m) => `From project ${m[1]}. This is a sample preview; the actual file will appear here once storage is connected to the backend.`],
     [/^يغيّر الحالة المسؤول عن المهمة \((.+)\) أو قائد الفريق\.$/, (m) => `The task owner (${m[1]}) or the Team Leader changes the status.`],
     [/^\((\d+)\)$/, (m) => `(${m[1]})`],
