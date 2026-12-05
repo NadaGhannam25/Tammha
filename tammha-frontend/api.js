@@ -256,7 +256,7 @@
     PROJECT_SETUP_INCOMPLETE: ['إعداد المشروع غير مكتمل بعد.', 'The project setup is not complete yet.'],
     SETUP_ALREADY_COMPLETED: ['اكتمل إعداد المشروع مسبقًا.', 'The project setup is already complete.'],
     TASK_NOT_FOUND: ['المهمة غير موجودة.', 'The task was not found.'],
-    TASK_NOT_ASSIGNED_TO_YOU: ['يغيّر حالة المهمة المسؤول عنها أو قائد الفريق.', 'Only the task owner or the Team Leader can change this task.'],
+    TASK_NOT_ASSIGNED_TO_YOU: ['حالة المهمة يغيّرها الطالب المسندة له فقط.', 'Only the student the task is assigned to can change its status.'],
     TASK_STATUS_ONLY: ['يمكنك تغيير حالة المهمة فقط.', 'You can only change the task status.'],
     ASSIGNEE_NOT_IN_TEAM: ['المسؤول المختار ليس عضوًا في الفريق.', 'The selected owner is not a team member.'],
     INVALID_STATUS_TRANSITION: ['لا يمكن الانتقال إلى هذه الحالة من الحالة الحالية.', 'This status change is not allowed from the current status.'],

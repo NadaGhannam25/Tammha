@@ -122,10 +122,10 @@ export class TasksController {
   @Roles([UserRole.STUDENT])
   @ApiOperation({
     summary:
-      'Update a task — team leader: any field incl. (re)assignment; member: status of own task only',
+      'Update a task (students of the team); only the assigned student can change its status',
     description:
-      'Team leader: send null to clear description, assignedStudentId, milestoneId or dueDate; reassigning notifies the new assignee. ' +
-      'Member: may send only { status } for a task assigned to them (403 TASK_STATUS_ONLY / TASK_NOT_ASSIGNED_TO_YOU otherwise). ' +
+      'Send null to clear description, assignedStudentId, milestoneId or dueDate; reassigning notifies the new assignee. ' +
+      'The status can be changed only by the student the task is assigned to, not even by the team leader (403 TASK_NOT_ASSIGNED_TO_YOU). ' +
       'Supervisors have read-only access.',
   })
   @ApiOkResponse({ type: TaskViewDto })

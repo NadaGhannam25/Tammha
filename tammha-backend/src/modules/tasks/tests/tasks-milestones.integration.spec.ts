@@ -632,7 +632,7 @@ describe('Tasks & milestones (integration)', () => {
         .expect(200);
     });
 
-    it('status changes follow the allowed transitions; any student cancels or restores', async () => {
+    it('status changes follow the allowed transitions; only the assigned student changes the status (QA 61)', async () => {
       const id = state.taskIds.erd; // COMPLETED, assigned to bob
       const cancel = await http()
         .patch(`${API}/tasks/${id}`)
@@ -653,20 +653,33 @@ describe('Tasks & milestones (integration)', () => {
         'IN_REVIEW',
         'TODO',
       ]);
-      // the leader reopens, cancels, and restores a cancelled task
+      // QA 61: not even the team leader changes the status of a task assigned to another student
+      const byLeader = await http()
+        .patch(`${API}/tasks/${id}`)
+        .set(as('alice'))
+        .send({ status: 'IN_PROGRESS' })
+        .expect(403);
+      expect(byLeader.body.code).toBe('TASK_NOT_ASSIGNED_TO_YOU');
+      // ... and an unassigned task has no status changes until it is assigned
+      const unassigned = await http()
+        .patch(`${API}/tasks/${state.taskIds.kickoff}`)
+        .set(as('alice'))
+        .send({ status: 'IN_PROGRESS' })
+        .expect(403);
+      expect(unassigned.body.code).toBe('TASK_NOT_ASSIGNED_TO_YOU');
+      // the assignee reopens, cancels, and restores a cancelled task
       for (const status of ['IN_PROGRESS', 'CANCELLED']) {
         await http()
           .patch(`${API}/tasks/${id}`)
-          .set(as('alice'))
+          .set(as('bob'))
           .send({ status })
           .expect(200);
       }
       await http()
         .patch(`${API}/tasks/${id}`)
-        .set(as('alice'))
+        .set(as('bob'))
         .send({ status: 'COMPLETED' })
         .expect(409); // a cancelled task is restored to TODO first
-      // a member restores it as well
       await http()
         .patch(`${API}/tasks/${id}`)
         .set(as('bob'))

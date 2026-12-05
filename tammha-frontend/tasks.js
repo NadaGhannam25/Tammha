@@ -1,7 +1,7 @@
 // ===== Tasks page (tasks.html) — connected to the API =====
 // Compact task rows; "عرض" opens a details panel. Everything comes from the backend:
 //   GET    /tasks?projectId=…            tasks of the selected project (all pages)
-//   PATCH  /tasks/:id                    status (assignee or Team Leader); the leader also edits owner / date / stage
+//   PATCH  /tasks/:id                    status (assignee only, QA 61); the leader edits owner / date / stage
 //   POST   /tasks                        new task (Team Leader)          DELETE /tasks/:id (Team Leader)
 //   GET/POST /tasks/:id/comments, PATCH/DELETE /tasks/:id/comments/:commentId
 //   GET    /tasks/:id/feedback           written supervisor feedback (read-only here)
@@ -119,7 +119,7 @@
   function renderStatus(task) {
     $('taskDrawerStatus').innerHTML = pill(task.status);
     $('taskDrawerDeadline').innerHTML = deadline(task);
-    const canChange = canEditTask(task);
+    const canChange = !!task.assigneeId && task.assigneeId === me.id; // QA 61: only the assignee changes the status
     const options = canChange ? D.nextTaskStatuses(task.status, isLeader) : [];
     statusSelect.innerHTML = `<option value="">${esc(label(task.status))}</option>` + options.map((code) => `<option value="${code}">${esc(label(code))}</option>`).join('');
     $('taskStatusWrap').hidden = options.length === 0;

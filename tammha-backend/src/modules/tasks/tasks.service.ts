@@ -1,6 +1,7 @@
 import {
   BadRequestException,
   ConflictException,
+  ForbiddenException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
@@ -157,6 +158,17 @@ export class TasksService {
     }
 
     if (dto.status && dto.status !== current.status) {
+      // QA 61: only the student the task is assigned to changes its status (not even the leader)
+      if (current.assignedToId !== user.id) {
+        throw new ForbiddenException(
+          workspaceError(
+            E.TASK_NOT_ASSIGNED_TO_YOU,
+            current.assignedToId
+              ? 'Only the student the task is assigned to can change its status'
+              : 'Assign the task to a student first: only that student can change its status',
+          ),
+        );
+      }
       assertTaskTransition(current.status, dto.status, true);
       data.status = dto.status;
       // completedAt follows the status: set on completion, cleared when reopened.

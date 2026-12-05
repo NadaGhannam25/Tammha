@@ -89,6 +89,7 @@ describe('TasksService (unit)', () => {
         id: 't1',
         projectId: 'p1',
         status: from,
+        assignedToId: student.id, // QA 61: only the assignee changes the status
       });
       await service.update(student, 't1', { status: to });
       return prisma.task.update.mock.calls[0][0].data;
