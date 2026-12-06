@@ -13,7 +13,6 @@ import {
   Prisma,
   MilestoneStatus,
   TaskStatus,
-  TeamRole,
 } from '@prisma/client';
 import { PrismaService } from '@/prisma/prisma.service';
 import { AuthUser } from '@common/types/auth-user.type';
