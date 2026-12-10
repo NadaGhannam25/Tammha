@@ -109,11 +109,13 @@ a:focus-visible,button:focus-visible{outline:2px solid var(--brand-bright);outli
 .about__note{max-width:32ch;justify-self:end;color:var(--ink-2);font-size:clamp(17px,1.5vw,20px);line-height:1.75;}
 .about__then{display:block;margin-top:4px;font-size:clamp(18px,1.6vw,22px);color:var(--brand);font-weight:700;opacity:var(--p,1);transition:opacity .3s ease;}
 .board{--p:1;margin-top:44px;}
-.board__bar{display:flex;align-items:center;gap:18px;padding:14px 20px;border:1px solid #d3e5f5;border-radius:14px;background:var(--tint);opacity:var(--p);transform:translateY(calc((1 - var(--p)) * 14px));}
+.board__bar{display:flex;align-items:center;gap:18px;padding:14px 20px;border:1px solid transparent;border-radius:14px;background:linear-gradient(120deg,var(--brand) 0%,var(--brand-deep) 100%);color:#fff;opacity:var(--p);transform:translateY(calc((1 - var(--p)) * 14px));}
 .board__bar strong{font-size:17px;}
-.board__bar span:not(.bar){color:var(--ink-2);font-size:15px;}
+.board__bar span:not(.bar){color:rgba(255,255,255,.85);font-size:15px;}
 .board__bar .bar{flex:1;max-width:320px;margin-inline-start:auto;}
-.board__bar b{color:var(--brand);font-size:16px;}
+.board__bar b{color:#fff;font-size:16px;}
+.board__bar .bar{background:rgba(255,255,255,.28);}
+.board__bar .bar i{background:#fff;}
 .bar{display:block;height:6px;border-radius:3px;background:#dde9f4;overflow:hidden;}
 .bar i{display:block;height:100%;border-radius:3px;background:linear-gradient(90deg,var(--brand-deep),var(--brand-bright));}
 .board__grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin-top:14px;}
@@ -136,21 +138,50 @@ a:focus-visible,button:focus-visible{outline:2px solid var(--brand-bright);outli
 .about.is-settling .pc{transition:transform .9s cubic-bezier(.2,.7,.2,1) calc(var(--i) * 70ms),box-shadow .9s ease calc(var(--i) * 70ms);}
 .about.is-settling .board__bar,.about.is-settling .about__then{transition:opacity .6s ease .5s,transform .6s ease .5s;}
 
-/* 3. What Tammha offers: four ideas, big type, room to breathe */
-.offer{padding:28px 24px;background:#fff;}
-.offer__panel{padding:110px 0 120px;border-radius:32px;background:linear-gradient(150deg,#0a7ae4 0%,var(--brand-deep) 55%,var(--night) 100%);color:#fff;}
-.offer h2{font-size:clamp(36px,4.2vw,62px);font-weight:800;}
-.offer__list{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:40px;margin-top:72px;}
-.core{position:relative;padding-top:26px;}
-.core::before,.core::after{content:"";position:absolute;top:0;inset-inline:0;height:2px;background:rgba(255,255,255,.22);}
-.core::after{background:var(--cyan);transform:scaleX(var(--line,1));transform-origin:var(--origin,right);transition:transform .9s cubic-bezier(.2,.7,.2,1) var(--d,0s);}
-[dir="ltr"] .core::after{--origin:left;}
-.core__n{display:block;color:var(--cyan);font-size:15px;font-weight:700;font-variant-numeric:tabular-nums;}
-.core h3{margin-top:18px;font-size:clamp(24px,2.3vw,34px);font-weight:800;line-height:1.2;}
-.core p{max-width:22ch;margin-top:12px;color:rgba(255,255,255,.82);font-size:17px;line-height:1.7;}
-.offer.is-waiting .core{--line:0;}
-.offer.is-waiting .core h3,.offer.is-waiting .core p{opacity:0;transform:translateY(14px);}
-.core h3,.core p{transition:opacity .6s ease calc(var(--d,0s) + .2s),transform .6s ease calc(var(--d,0s) + .2s);}
+/* 3. What Tammha offers: a sticky title beside four cards that stack while scrolling */
+.offer{padding:130px 0 150px;background:#fff;}
+.offer__lay{display:grid;grid-template-columns:minmax(0,360px) minmax(0,1fr);gap:72px;align-items:start;}
+.offer__head{position:sticky;top:130px;}
+.offer h2{font-size:clamp(36px,4.2vw,62px);font-weight:800;line-height:1.1;}
+.offer__head p{max-width:28ch;margin-top:16px;color:var(--ink-2);font-size:19px;line-height:1.7;}
+.offer__stack{display:flex;flex-direction:column;gap:36px;}
+.core{position:sticky;top:calc(118px + var(--i) * 84px);min-height:272px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,310px);gap:30px;padding:26px 34px 34px;border-radius:28px;color:#fff;transform:scale(var(--s,1));transform-origin:top center;transition:transform .35s ease;}
+.core--1{background:#3a8ee9;}
+.core--2{background:#1576e2;}
+.core--3{background:#0560d0;}
+.core--4{background:linear-gradient(150deg,var(--brand-deep) 0%,var(--night) 100%);}
+.core__n{display:block;color:#bff0fb;font-size:15px;font-weight:700;font-variant-numeric:tabular-nums;}
+.core h3{margin-top:4px;font-size:clamp(24px,2.3vw,32px);font-weight:800;line-height:1.25;}
+.core p{max-width:26ch;margin-top:12px;color:rgba(255,255,255,.86);font-size:17px;line-height:1.7;}
+/* mini Tammha screens inside each card */
+.ui{align-self:end;display:flex;flex-direction:column;gap:10px;padding:14px 16px;border-radius:16px;background:#fff;color:var(--ink);font-size:14px;}
+.ui b{font-weight:700;}
+.ui em{font-style:normal;color:var(--mute);font-size:12.5px;}
+.ui-row,.ui-meet{display:flex;align-items:center;justify-content:space-between;gap:10px;}
+.ui-chip{padding:2px 10px;border-radius:20px;background:var(--tint);color:var(--brand);font-size:12px;font-weight:700;white-space:nowrap;}
+.ui-avs{display:flex;align-items:center;}
+.ui-av{display:grid;place-items:center;width:28px;height:28px;margin-inline-start:-7px;border:2px solid #fff;border-radius:50%;background:#dcecfb;color:var(--brand);font-style:normal;font-size:13px;font-weight:700;}
+.ui-av:first-child{margin-inline-start:0;}
+.ui-av.is-sup{background:var(--brand);color:#fff;}
+.ui-avs em{margin-inline-start:10px;}
+.ui-stage{display:flex;align-items:center;gap:10px;font-weight:700;}
+.ui-stage b{color:var(--brand);}
+.ui-bar{flex:1;height:6px;border-radius:4px;background:#e3edf7;overflow:hidden;}
+.ui-bar i{display:block;width:60%;height:100%;background:linear-gradient(90deg,var(--brand-deep),var(--brand-bright));}
+.ui-task{display:flex;align-items:center;gap:9px;}
+.ui-task span{flex:1;}
+.ui-ck{display:grid;place-items:center;width:18px;height:18px;border:1.5px solid #b9cbe0;border-radius:5px;}
+.ui-ck svg{width:12px;height:12px;fill:#fff;}
+.ui-ck.is-on{border-color:var(--brand);background:var(--brand);}
+.ui-meet span{display:block;color:var(--mute);font-size:12.5px;}
+.ui-meet .ui-join{padding:5px 14px;border-radius:8px;background:var(--brand);color:#fff;font-size:12.5px;font-weight:700;}
+.ui--flow{flex-direction:row;flex-wrap:wrap;align-items:center;}
+.ui-pdf{display:flex;align-items:center;gap:6px;padding:6px 10px;border-radius:8px;background:#fff1f1;color:#c53030;font-size:12.5px;font-weight:700;white-space:nowrap;}
+.ui-pdf svg{width:15px;height:15px;fill:currentColor;}
+.ui-arr{width:18px;height:18px;fill:var(--mute);}
+[dir="ltr"] .ui-arr{transform:scaleX(-1);}
+.ui-tags{display:flex;flex-wrap:wrap;gap:5px;}
+.ui-tags span{padding:3px 8px;border-radius:6px;background:var(--tint);color:var(--brand);font-size:12px;font-weight:700;}
 
 /* 4. Team: two people side by side */
 /* Entrance: the short line grows, photos open from the bottom, text fades up */
@@ -190,6 +221,7 @@ a:focus-visible,button:focus-visible{outline:2px solid var(--brand-bright);outli
 .contact__row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px;}
 .field{display:grid;gap:8px;min-width:0;}
 .field label{font-size:15px;font-weight:700;}
+.field--req label::after{content:" *";color:#d14343;}
 .field input,.field textarea{width:100%;padding:12px 14px;border:1px solid #d5dfe9;border-radius:10px;background:#fff;color:var(--ink);font:inherit;font-size:16px;outline:none;box-shadow:none;transition:border-color .2s ease;}
 .field input{height:50px;}
 .field textarea{resize:vertical;min-height:150px;line-height:1.7;}
@@ -225,8 +257,7 @@ a:focus-visible,button:focus-visible{outline:2px solid var(--brand-bright);outli
 @media (max-width:1100px){
   .hd__nav{gap:22px;}
   .hd__inner{gap:26px;}
-  .offer__list{grid-template-columns:repeat(2,minmax(0,1fr));gap:48px 40px;}
-}
+  }
 @media (max-width:999px){
   .wrap{width:calc(100% - 48px);}
   .hd__nav,.hd__actions{display:none;}
@@ -254,9 +285,12 @@ a:focus-visible,button:focus-visible{outline:2px solid var(--brand-bright);outli
   .board__grid{gap:10px;}
   .pc{min-height:0;padding:13px 14px 14px;}
   .pc strong{font-size:15.5px;}
-  .offer{padding:12px 8px;}
-  .offer__panel{padding:72px 0 76px;border-radius:24px;}
-  .offer__list{grid-template-columns:minmax(0,1fr);gap:36px;margin-top:44px;}
+  .offer{padding:80px 0 90px;}
+  .offer__lay{grid-template-columns:minmax(0,1fr);gap:36px;}
+  .offer__head{position:static;}
+  .offer__stack{gap:16px;}
+  .core{position:relative;top:auto;min-height:0;grid-template-columns:minmax(0,1fr);gap:20px;padding:24px 22px 22px;border-radius:22px;transform:none;}
+  .ui{align-self:stretch;}
   .ft{padding-top:72px;}
   .ft__groups{gap:32px 20px;}
   .cintro{padding:80px 8px 0;}

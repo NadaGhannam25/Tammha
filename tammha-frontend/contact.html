@@ -5,7 +5,7 @@
 <meta content="width=device-width, initial-scale=1.0" name="viewport"/>
 <meta content="تواصل مع فريق تممها للدعم الفني أو الاستفسارات العامة." data-i18n-attr="content:cMetaDesc" name="description"/>
 <title data-i18n="cPageTitle">تواصل معنا</title><link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32.png"/><link rel="icon" type="image/png" sizes="192x192" href="assets/favicon-192.png"/><link rel="apple-touch-icon" href="assets/apple-touch-icon.png"/>
-<link href="landing.css?v=qa61" rel="stylesheet"/>
+<link href="landing.css?v=qa63" rel="stylesheet"/>
 <script>/* Apply the saved language before first paint. */try{if(localStorage.getItem('tammha-settings-language')==='en'){document.documentElement.lang='en';document.documentElement.dir='ltr';}}catch(e){}</script>
 </head>
 <body class="page-contact" id="top">
@@ -44,11 +44,11 @@
 <form class="contact__form" id="contactForm" novalidate="">
 <h2 data-i18n="cFormT">أرسل رسالة</h2>
 <div class="contact__row">
-<div class="field"><label data-i18n="cName" for="cName">الاسم الكامل</label><input autocomplete="name" id="cName" type="text"/><small class="field__error" data-i18n="cNameErr" hidden="">اكتب اسمك</small></div>
-<div class="field"><label data-i18n="cEmail" for="cEmail">البريد الإلكتروني</label><input autocomplete="email" dir="ltr" id="cEmail" type="email"/><small class="field__error" data-i18n="cEmailErr" hidden="">اكتب بريدًا صحيحًا، مثل name@stu.edu.sa</small></div>
+<div class="field field--req"><label data-i18n="cName" for="cName">الاسم الكامل</label><input autocomplete="name" aria-required="true" id="cName" type="text"/><small class="field__error" data-i18n="cNameErr" hidden="">اكتب اسمك</small></div>
+<div class="field field--req"><label data-i18n="cEmail" for="cEmail">البريد الإلكتروني</label><input autocomplete="email" dir="ltr" aria-required="true" id="cEmail" type="email"/><small class="field__error" data-i18n="cEmailErr" hidden="">اكتب بريدًا صحيحًا، مثل name@stu.edu.sa</small></div>
 </div>
-<div class="field"><label data-i18n="cSubject" for="cSubject">الموضوع</label><input id="cSubject" type="text"/><small class="field__error" data-i18n="cSubjectErr" hidden="">اكتب موضوع الرسالة</small></div>
-<div class="field"><label data-i18n="cMessage" for="cMessage">الرسالة</label><textarea id="cMessage" rows="6"></textarea><small class="field__error" data-i18n="cMessageErr" hidden="">اكتب رسالتك</small></div>
+<div class="field field--req"><label data-i18n="cSubject" for="cSubject">الموضوع</label><input aria-required="true" id="cSubject" type="text"/><small class="field__error" data-i18n="cSubjectErr" hidden="">اكتب موضوع الرسالة</small></div>
+<div class="field field--req"><label data-i18n="cMessage" for="cMessage">الرسالة</label><textarea aria-required="true" id="cMessage" rows="6"></textarea><small class="field__error" data-i18n="cMessageErr" hidden="">اكتب رسالتك</small></div>
 <div class="contact__actions"><button class="btn btn--lg" data-i18n="cSend" type="submit">إرسال الرسالة</button>
 <p aria-live="polite" class="contact__sent" data-i18n="cSent" hidden="" id="contactSent">فُتح تطبيق البريد برسالة موجهة إلى info@tammha.site. إن لم يُفتح، يمكن المراسلة مباشرة على العنوان نفسه.</p></div>
 </form>
@@ -64,7 +64,7 @@
 
 <footer class="ft">
 <div class="wrap ft__groups">
-<nav aria-labelledby="ftTammha"><h2 data-i18n="fTammha" id="ftTammha">تممها</h2><a data-i18n="navAbout" href="index.html#about">عن تممها</a><a data-i18n="fHow" href="index.html#features">كيف تعمل</a><a data-i18n="fHandbook" href="index.html#features">دليل الجامعة</a></nav>
+<nav aria-labelledby="ftTammha"><h2 data-i18n="fTammha" id="ftTammha">تممها</h2><a data-i18n="navAbout" href="index.html#about">عن تممها</a><a data-i18n="navFeatures" href="index.html#features">المزايا</a><a data-i18n="navContact" href="contact.html">تواصل معنا</a><a data-i18n="fGuide" href="user-guide.html">دليل الاستخدام</a></nav>
 <div aria-labelledby="ftContact" role="group"><h2 data-i18n="navContact" id="ftContact">تواصل معنا</h2>
 <span class="ft__label" data-i18n="fSupport">الدعم الفني</span><a dir="ltr" href="mailto:support@tammha.site">support@tammha.site</a>
 <span class="ft__label" data-i18n="fInfo">الاستفسارات</span><a dir="ltr" href="mailto:info@tammha.site">info@tammha.site</a>
@@ -75,6 +75,6 @@
 <div aria-hidden="true" class="ft__mark"><img alt="" src="assets/landing/wordmark.webp"/></div>
 </footer>
 
-<script src="landing.js?v=qa61"></script>
+<script src="landing.js?v=qa63"></script>
 </body>
 </html>

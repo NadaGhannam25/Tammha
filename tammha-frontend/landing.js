@@ -33,7 +33,11 @@
     c6k: 'Deadline', c6t: 'Prototype', c6m: 'Nov 19',
     c7k: 'Team', c7t: '<span>N</span><span>R</span><span>L</span><span>N</span>', c7m: '4 members and a supervisor',
     c8k: 'Supervisor note · Dr. Noura', c8t: 'Approve the task screens before the review.', c8m: 'Yesterday',
-    offerTitle: 'What Tammha offers',
+    offerTitle: 'What Tammha offers', offerSub: 'Everything a graduation project needs, from the first idea to defense day.',
+    uiProj: 'Tammha project', uiSup: 'Supervisor: Dr. Nisreen', uiMembers: '4 members', uiDev: 'Development',
+    uiT1: 'Design the database', uiT1w: 'Reem', uiT2: 'Build the files page', uiT2w: 'Oct 30',
+    uiMeet: 'Check-in with the supervisor', uiMeetT: 'Thursday · 10:00 AM', uiJoin: 'Join',
+    uiPdf: 'College handbook.pdf', uiTag1: 'Chapter 1', uiTag2: 'Proposal', uiTag3: 'Presentation',
     o1t: 'Organize the project', o1p: 'The project, its team and its supervisor in one space.',
     o2t: 'Stages and tasks', o2p: 'Clear stages, and every task has an owner and a due date.',
     o3t: 'Meetings and teamwork', o3p: 'Meetings scheduled, held and documented in one place.',
@@ -45,7 +49,7 @@
     cSent: 'Your e-mail app has opened with the message addressed to info@tammha.site. If it did not open, write to that address directly.', cOther: 'Other ways to reach us',
     cSupportT: 'Technical support', cSupportP: 'For technical help with your account and sign-in, file uploads and meetings.',
     cInfoT: 'General inquiries', cInfoP: 'For general inquiries about the Tammha platform and its services, and collaboration with colleges and academic supervisors.', cNote: 'We read every message and try to reply within two working days.',
-    fTammha: 'Tammha', fHow: 'How it works', fHandbook: 'University handbook',
+    fTammha: 'Tammha', fHow: 'How it works', fHandbook: 'University handbook', fGuide: 'User guide',
     fSupport: 'Support', fInfo: 'General inquiries', fForm: 'Contact us',
     fAccount: 'Account',
     fCopy: 'All rights reserved to Tammha ©2026', fTop: 'Back to top ↑'
@@ -155,15 +159,22 @@
 
   const canObserve = !reduceMotion && 'IntersectionObserver' in window;
 
-  // ----- What Tammha offers: the four lines draw in once -----
-  const offer = document.getElementById('features');
-  if (offer) {
-    offer.querySelectorAll('.core').forEach((c, i) => c.style.setProperty('--d', `${i * 0.12}s`));
-    if (canObserve) {
-      offer.classList.add('is-waiting');
-      const io = new IntersectionObserver((entries) => { if (entries[0].isIntersecting) { offer.classList.remove('is-waiting'); io.disconnect(); } }, { threshold: 0.3 });
-      io.observe(offer.querySelector('.offer__list'));
-    }
+  // ----- What Tammha offers: cards stack while scrolling; the ones underneath shrink a little -----
+  const offerCards = [...document.querySelectorAll('.offer__stack .core')];
+  if (offerCards.length && !reduceMotion) {
+    let ticking = false;
+    const stackCards = () => {
+      ticking = false;
+      const stuck = offerCards.map((c) => c.getBoundingClientRect().top <= parseFloat(getComputedStyle(c).top) + 1);
+      offerCards.forEach((c, i) => {
+        let depth = 0;
+        for (let k = i + 1; k < offerCards.length; k++) if (stuck[k]) depth++;
+        c.style.setProperty('--s', (1 - depth * 0.04).toFixed(3));
+      });
+    };
+    window.addEventListener('scroll', () => { if (!ticking) { ticking = true; requestAnimationFrame(stackCards); } }, { passive: true });
+    window.addEventListener('resize', stackCards);
+    stackCards();
   }
 
   // ----- Contact form: validated here, then opened in the visitor's e-mail app -----
