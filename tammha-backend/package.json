@@ -24,6 +24,7 @@
     "lint:fix": "eslint \"{src,test,scripts}/**/*.ts\" --fix",
     "test:unit": "jest --testPathIgnorePatterns integration",
     "test:integration": "jest --testPathPattern integration",
+    "qa:flow": "jest --runInBand --testRegex check.ts$",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "prisma:validate": "node scripts/prisma-validate.js",
     "prisma:migrate:deploy": "prisma migrate deploy",
