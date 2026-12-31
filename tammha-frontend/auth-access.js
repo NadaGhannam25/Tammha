@@ -11,8 +11,12 @@
   const radios = [...form.querySelectorAll('input[name="accountType"]')];
   const fields = () => [...form.querySelectorAll('input:not([type="radio"])')].filter((input) => !input.disabled);
   const ROLES = ['student', 'supervisor'];
-  // Personal mailboxes are refused (backend: PERSONAL_EMAIL_DOMAINS).
-  const PERSONAL_DOMAINS = ['gmail.com', 'googlemail.com', 'outlook.com', 'hotmail.com', 'live.com', 'msn.com', 'yahoo.com', 'icloud.com', 'me.com', 'aol.com', 'proton.me', 'protonmail.com', 'gmx.com', 'mail.com', 'yandex.com'];
+  // Personal mailboxes are refused (same list as the backend: university-email-domains.ts).
+  const PERSONAL_DOMAINS = ['gmail.com', 'googlemail.com', 'hotmail.com', 'hotmail.sa', 'outlook.com', 'outlook.sa', 'live.com', 'live.sa', 'msn.com', 'yahoo.com', 'ymail.com', 'rocketmail.com', 'icloud.com', 'me.com', 'mac.com', 'aol.com', 'proton.me', 'protonmail.com', 'pm.me', 'gmx.com', 'gmx.net', 'mail.com', 'yandex.com', 'yandex.ru', 'zoho.com', 'tutanota.com', 'hey.com', 'qq.com', '163.com'];
+  const PERSONAL_LABELS = ['gmail', 'googlemail', 'hotmail', 'outlook', 'live', 'yahoo', 'icloud', 'protonmail', 'proton', 'aol', 'gmx', 'yandex'];
+  // " Name@Uni.Edu.Sa " -> "uni.edu.sa"; exact matching only, like the server
+  const domainOf = (email) => String(email || '').trim().toLowerCase().split('@').pop().replace(/\.+$/, '');
+  const isPersonal = (d) => PERSONAL_DOMAINS.includes(d) || PERSONAL_LABELS.includes(d.split('.')[0]);
   // wake the server while the visitor types: after a quiet period the first request can be slow
   try { const base = (window.TAMMHA_CONFIG || {}).apiBaseUrl; if (base) fetch(base.replace(/\/+$/, '') + '/health', { cache: 'no-store' }).catch(() => {}); } catch (e) { /* ignore */ }
 
@@ -80,12 +84,13 @@
   function check(input) {
     const value = input.value.trim();
     if (!value) return 'هذا الحقل مطلوب';
-    if (input.type === 'email' && !/^\S+@\S+\.\S+$/.test(value)) return 'أدخل بريدًا جامعيًا صحيحًا';
-    if (input.type === 'email' && PERSONAL_DOMAINS.includes(value.split('@').pop().toLowerCase())) return 'استخدم بريدك الجامعي وليس بريدًا شخصيًا';
+    if (input.type === 'email' && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)) return isEnglish() ? 'Enter a valid university email.' : 'أدخل بريدًا جامعيًا صحيحًا';
+    // sign-in stays open for older accounts on a personal address (they correct it after signing in)
+    if (input.type === 'email' && form.dataset.authForm === 'register' && isPersonal(domainOf(value))) return isEnglish() ? 'Personal emails (Gmail, Outlook, Hotmail, Yahoo, iCloud …) are not accepted. Use your official university email.' : 'لا يُقبل البريد الشخصي (Gmail وOutlook وHotmail وYahoo وiCloud وغيرها). استخدم بريدك الجامعي الرسمي.';
     if (input.hasAttribute('data-university-email') && uniSelect && uniSelect.value) {
       const u = universities.find((x) => x.id === uniSelect.value); const domains = (u && u.emailDomains) || [];
-      const d = value.split('@').pop().toLowerCase();
-      if (domains.length && !domains.some((x) => d === x || d.endsWith(`.${x}`))) return isEnglish() ? `Use a university e-mail of the selected university (${domains.join(', ')})` : `استخدم البريد الجامعي التابع للجامعة المختارة (${domains.join('، ')})`;
+      if (!domains.length) return isEnglish() ? 'Registration is not available for this university yet. Contact support@tammha.site.' : 'التسجيل غير متاح لهذه الجامعة حاليًا. تواصل معنا عبر support@tammha.site.';
+      if (!domains.includes(domainOf(value))) return isEnglish() ? `This email does not belong to the selected university. Accepted: ${domains.map((x) => '@' + x).join(', ')}` : `هذا البريد لا يتبع الجامعة المختارة. المقبول: ${domains.map((x) => '@' + x).join('، ')}`;
     }
     if (input.hasAttribute('data-student-number') && !/^[A-Za-z0-9-]{4,30}$/.test(value)) return 'أدخل الرقم الجامعي كما في بطاقتك الجامعية';
     if (form.dataset.authForm === 'register' && input.dataset.pw) {
@@ -104,45 +109,36 @@
   setRole(new URLSearchParams(location.search).get('role'));
 
   // ----- University list (register) -----
+  // Only listed universities whose official e-mail domains are configured: the e-mail
+  // entered must belong to the selected one (checked here and again by the server).
   const uniSelect = form.querySelector('[data-university]');
   let universities = [];
-  const OTHER = '__other__';
-  let otherLabel = null;
-  let otherInput = null;
   const clean = (s) => String(s == null ? '' : s).replace(/[<>&"]/g, '');
   const uniLabel = (u) => (isEnglish() ? (u.nameEn || u.name) : (u.nameAr || u.name));
-  function syncOther() {
-    if (!otherLabel) return;
-    const on = uniSelect.value === OTHER;
-    otherLabel.hidden = !on;
-    otherInput.disabled = !on;
-    if (!on) setError(otherInput, '');
+  const emailInput = form.querySelector('[data-university-email]');
+  function hintDomains() {
+    if (!emailInput || !uniSelect) return;
+    const u = universities.find((x) => x.id === uniSelect.value);
+    const d = u && u.emailDomains && u.emailDomains[0];
+    emailInput.placeholder = d ? `name@${d}` : (role() === 'supervisor' ? 'name@university.edu.sa' : 'name@stu.edu.sa');
+    if (emailInput.value.trim()) setError(emailInput, check(emailInput));
   }
-  // Listed universities in the interface language (alphabetical), then "Other",
-  // which opens a field for the name of a university that is not listed.
   function renderUniversities() {
     if (!uniSelect) return;
     const en = isEnglish();
     const keep = uniSelect.value;
     const collator = new Intl.Collator(en ? 'en' : 'ar');
-    const listed = universities.filter((u) => !u.isCustom).sort((a, b) => collator.compare(uniLabel(a), uniLabel(b)));
+    const listed = universities
+      .filter((u) => !u.isCustom && u.registrationOpen !== false && (u.emailDomains || []).length)
+      .sort((a, b) => collator.compare(uniLabel(a), uniLabel(b)));
     let html = `<option value="">${en ? 'Select the university' : 'اختر الجامعة'}</option>`;
     html += listed.map((u) => `<option value="${clean(u.id)}">${clean(uniLabel(u))}</option>`).join('');
-    html += `<option value="${OTHER}">${en ? 'Other' : 'أخرى'}</option>`;
     uniSelect.innerHTML = html;
     if (keep && [...uniSelect.options].some((o) => o.value === keep)) uniSelect.value = keep;
-    otherLabel.querySelector('span').textContent = en ? 'University name' : 'اسم الجامعة';
-    otherInput.placeholder = en ? 'Type the full name of your university' : 'اكتب الاسم الكامل لجامعتك';
-    syncOther();
+    hintDomains();
   }
   if (uniSelect) {
-    otherLabel = document.createElement('label');
-    otherLabel.hidden = true;
-    otherLabel.setAttribute('data-university-other', '');
-    otherLabel.innerHTML = '<span></span><input type="text" maxlength="150" autocomplete="organization" data-university-name disabled>';
-    (uniSelect.closest('label') || uniSelect).after(otherLabel);
-    otherInput = otherLabel.querySelector('input');
-    uniSelect.addEventListener('change', syncOther);
+    uniSelect.addEventListener('change', () => { setError(uniSelect, ''); hintDomains(); });
     renderUniversities();
     new MutationObserver(renderUniversities).observe(document.documentElement, { attributes: true, attributeFilter: ['lang'] });
   }
@@ -221,13 +217,13 @@
       const isSupervisor = role() === 'supervisor';
       const inputs = form.querySelectorAll('input:not([type="radio"])');
       const fullName = form.querySelector('input[autocomplete="name"]').value.trim().split(/\s+/);
-      const email = form.querySelector('[data-university-email]').value.trim();
+      const email = form.querySelector('[data-university-email]').value.trim().toLowerCase();
       const body = {
         firstName: fullName[0],
         lastName: fullName.slice(1).join(' ') || undefined,
         email,
         password: form.querySelectorAll('input[data-pw]')[0].value,
-        ...(uniSelect.value === OTHER ? { universityName: otherInput.value.trim() } : { universityId: uniSelect.value }),
+        universityId: uniSelect.value,
         role: isSupervisor ? 'SUPERVISOR' : 'STUDENT',
         ...(isSupervisor ? {} : { studentNumber: form.querySelector('[data-student-number]').value.trim(), accountEmailIsUniversityEmail: true })
       };
@@ -238,6 +234,10 @@
       const Api2 = window.TammhaApi;
       if (form.dataset.authForm === 'login' && e.status === 401) showFormError(isEnglish() ? 'The email or password is incorrect.' : 'البريد الإلكتروني أو كلمة المرور غير صحيحة.');
       else if (e.status === 400 && /password/i.test(e.message || '')) showFormError(isEnglish() ? 'The password needs 8–128 characters with at least one letter and one digit.' : 'كلمة المرور من 8 إلى 128 حرفًا، وتحتوي على حرف ورقم على الأقل.');
+      else if (['PERSONAL_EMAIL_NOT_ALLOWED', 'UNIVERSITY_EMAIL_DOMAIN_MISMATCH', 'UNIVERSITY_EMAIL_DOMAINS_NOT_CONFIGURED', 'INVALID_EMAIL', 'EMAIL_ALREADY_REGISTERED'].includes(e.code) && form.querySelector('[data-university-email]')) {
+        const input = form.querySelector('[data-university-email]');
+        setError(input, Api2.message(e)); input.focus();
+      }
       else if (e.code === 'LOGIN_ROLE_MISMATCH') showFormError(isEnglish() ? 'Incorrect account type. Please try again.' : 'نوع الدخول غير صحيح. يرجى إعادة المحاولة.');
       else if (e.code === 'NETWORK_ERROR') showFormError(isEnglish() ? 'The server is not answering right now (it may be starting or updating). Wait a minute and try again.' : 'الخادم لا يستجيب حاليًا، وقد يكون قيد التشغيل أو التحديث. انتظر دقيقة ثم أعد المحاولة.');
       else showFormError(Api2.message(e));

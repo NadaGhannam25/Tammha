@@ -60,12 +60,14 @@ export class JwtAuthGuard extends AuthGuard('jwt') {
     const user = context.switchToHttp().getRequest().user as
       | {
           role?: string;
+          status?: string;
           emailVerifiedAt?: Date | null;
           universityEmailVerifiedAt?: Date | null;
           pendingUniversityEmail?: string | null;
         }
       | undefined;
-    if (!user?.emailVerifiedAt) {
+    // PENDING_VERIFICATION accounts reach only the verification flow
+    if (!user?.emailVerifiedAt || user.status === 'PENDING_VERIFICATION') {
       throw new ForbiddenException({
         code: 'EMAIL_NOT_VERIFIED',
         message:

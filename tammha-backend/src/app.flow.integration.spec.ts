@@ -73,7 +73,8 @@ describe('Complete flow (AppModule integration)', () => {
         type: 'PRIVATE',
         isCustom: false,
         code: 'UM',
-        emailDomains: ['um.edu.sa'],
+        emailDomains: ['um.edu.sa', 'student.um.edu.sa'],
+        registrationOpen: true,
       },
     ]);
   });

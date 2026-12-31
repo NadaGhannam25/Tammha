@@ -462,6 +462,7 @@ export function createInMemoryPrisma() {
       major: null,
       deletedAt: null,
       isActive: true,
+      status: 'ACTIVE',
       role: 'STUDENT',
     }),
     relations: {
@@ -469,6 +470,11 @@ export function createInMemoryPrisma() {
         r.universityId
           ? db.university.rows.find((u: Row) => u.id === r.universityId)
           : null,
+    },
+    many: {
+      teams: { table: () => db.teamMember, foreignKey: 'userId' },
+      projects: { table: () => db.projectMember, foreignKey: 'userId' },
+      authTokens: { table: () => db.authToken, foreignKey: 'userId' },
     },
   });
 
@@ -965,6 +971,19 @@ export function createInMemoryPrisma() {
     // feedbacks.milestoneId -> milestones.id ON DELETE CASCADE
     db.feedback.rows = db.feedback.rows.filter(
       (f: Row) => f.milestoneId !== removed.id,
+    );
+    return removed;
+  };
+
+  // users.id is referenced ON DELETE CASCADE by tokens, notifications and invitations
+  const deleteUser = db.user.delete.bind(db.user);
+  db.user.delete = async (args: Row) => {
+    const removed = await deleteUser(args);
+    for (const t of ['authToken', 'refreshToken', 'notification']) {
+      db[t].rows = db[t].rows.filter((r: Row) => r.userId !== removed.id);
+    }
+    db.teamInvitation.rows = db.teamInvitation.rows.filter(
+      (r: Row) => r.inviteeId !== removed.id && r.invitedById !== removed.id,
     );
     return removed;
   };

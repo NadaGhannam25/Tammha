@@ -6,13 +6,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import {
-  NotificationType,
-  Prisma,
-  ProjectRole,
-  SupervisionRequestStatus,
-  UserRole,
-} from '@prisma/client';
+import { AccountStatus, NotificationType, Prisma, ProjectRole, SupervisionRequestStatus, UserRole } from '@prisma/client';
 import { ConfigService } from '@nestjs/config';
 import { PrismaService } from '@/prisma/prisma.service';
 import { readEmailVerificationRequired } from '@modules/auth/email-verification.config';
@@ -98,6 +92,7 @@ export class SupervisionRequestsService {
         // (admin-created accounts are verified when they are activated)
         ...(this.requireVerifiedSupervisor && {
           emailVerifiedAt: { not: null },
+          status: AccountStatus.ACTIVE,
         }),
         universityId: user.universityId,
       },
@@ -147,7 +142,11 @@ export class SupervisionRequestsService {
           ),
         );
       }
-      if (this.requireVerifiedSupervisor && !supervisor.emailVerifiedAt) {
+      if (
+        this.requireVerifiedSupervisor &&
+        (!supervisor.emailVerifiedAt ||
+          supervisor.status === AccountStatus.PENDING_VERIFICATION)
+      ) {
         throw new BadRequestException(
           workspaceError(
             E.SUPERVISOR_NOT_VERIFIED,

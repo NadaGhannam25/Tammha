@@ -30,7 +30,8 @@ describe('Student university identity (AppModule integration)', () => {
   let jwt: JwtService;
   const mail = new FakeEmailSender();
   let uniUM = ''; // e-mail domains configured: um.edu.sa
-  let uniOther = ''; // no domains configured
+  let uniOther = ''; // e-mail domains configured: other.edu
+  let uniNone = ''; // no domains configured
   const tokens: Record<string, string> = {};
   const ids: Record<string, string> = {};
 
@@ -87,6 +88,28 @@ describe('Student university identity (AppModule integration)', () => {
     return res.body.user;
   };
 
+  /**
+   * An account created before university e-mails were required at registration
+   * (personal account e-mail, verified long ago or never): stored directly, ACTIVE.
+   */
+  const legacyAccount = async (
+    key: string,
+    data: Record<string, unknown>,
+  ) => {
+    const row = await db.user.create({
+      data: {
+        password: 'unused',
+        role: 'STUDENT',
+        universityId: uniUM,
+        status: 'ACTIVE',
+        ...data,
+      },
+    });
+    ids[key] = row!.id;
+    tokens[key] = jwt.sign({ sub: row!.id, email: row!.email, role: 'STUDENT' });
+    return row!;
+  };
+
   beforeAll(async () => {
     db = createInMemoryPrisma();
     uniUM = (await db.university.create({
@@ -97,7 +120,10 @@ describe('Student university identity (AppModule integration)', () => {
       },
     }))!.id;
     uniOther = (await db.university.create({
-      data: { name: 'Other University', code: 'OU' },
+      data: { name: 'Other University', code: 'OU', emailDomains: ['other.edu'] },
+    }))!.id;
+    uniNone = (await db.university.create({
+      data: { name: 'Unconfigured University', code: 'NONE' },
     }))!.id;
     const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
       .overrideProvider(PrismaService)
@@ -119,24 +145,63 @@ describe('Student university identity (AppModule integration)', () => {
   describe('Registration', () => {
     it('a STUDENT without a student number is rejected; nothing is created', async () => {
       const res = await register({
-        email: 'none@gmail.test',
+        email: 'none@other.edu',
         universityId: uniOther,
         studentNumber: undefined,
-        accountEmailIsUniversityEmail: true,
       }).expect(400);
       expect(res.body.code).toBe('STUDENT_NUMBER_REQUIRED');
-      expect(db.user.rows.some((u: any) => u.email === 'none@gmail.test')).toBe(
+      expect(db.user.rows.some((u: any) => u.email === 'none@other.edu')).toBe(
         false,
       );
     });
 
-    it('a student number alone is not enough: a university e-mail is required', async () => {
-      const res = await register({
-        email: 'only.number@gmail.test',
-        studentNumber: 'UM-9001',
+    it('only an approved domain of the selected university is accepted (exact match)', async () => {
+      const allowed = ['um.edu.sa', 'student.um.edu.sa'];
+      for (const [email, code] of [
+        ['only.number@gmail.test', 'PERSONAL_EMAIL_NOT_ALLOWED'],
+        ['only.number@school.example', 'UNIVERSITY_EMAIL_DOMAIN_MISMATCH'],
+        ['me@gmail.com', 'PERSONAL_EMAIL_NOT_ALLOWED'],
+        ['me@Outlook.com', 'PERSONAL_EMAIL_NOT_ALLOWED'],
+        ['me@hotmail.com', 'PERSONAL_EMAIL_NOT_ALLOWED'],
+        ['me@yahoo.com', 'PERSONAL_EMAIL_NOT_ALLOWED'],
+        ['me@icloud.com', 'PERSONAL_EMAIL_NOT_ALLOWED'],
+        ['me@live.com', 'PERSONAL_EMAIL_NOT_ALLOWED'],
+        ['me@protonmail.com', 'PERSONAL_EMAIL_NOT_ALLOWED'],
+        // look-alikes that merely contain the university abbreviation
+        ['me@um.edu.sa.evil.com', 'UNIVERSITY_EMAIL_DOMAIN_MISMATCH'],
+        ['me@fakeum.edu.sa', 'UNIVERSITY_EMAIL_DOMAIN_MISMATCH'],
+        ['me@um-edu-sa.com', 'UNIVERSITY_EMAIL_DOMAIN_MISMATCH'],
+        ['me@staff.um.edu.sa', 'UNIVERSITY_EMAIL_DOMAIN_MISMATCH'],
+        // another university's domain
+        ['me@other.edu', 'UNIVERSITY_EMAIL_DOMAIN_MISMATCH'],
+      ]) {
+        const res = await register({ email }).expect(400);
+        expect({ email, code: res.body.code }).toEqual({ email, code });
+        if (code === 'UNIVERSITY_EMAIL_DOMAIN_MISMATCH') {
+          expect(res.body.details.allowedDomains).toEqual(allowed);
+        }
+        expect(res.body.details.messageAr).toBeTruthy();
+      }
+      // a university without approved domains cannot accept registrations yet
+      const none = await register({
+        email: 'me@unconfigured.edu',
+        universityId: uniNone,
       }).expect(400);
-      expect(res.body.code).toBe('UNIVERSITY_EMAIL_REQUIRED');
-      expect(res.body.details.allowedDomains).toEqual(['um.edu.sa']);
+      expect(none.body.code).toBe('UNIVERSITY_EMAIL_DOMAINS_NOT_CONFIGURED');
+      // a typed university that is not listed is refused (no approved domain)
+      const typed = await http()
+        .post(`${API}/auth/register`)
+        .send({
+          email: 'me@new-uni.edu',
+          password: PASSWORD,
+          role: 'STUDENT',
+          studentNumber: 'X-1',
+          universityName: 'Brand New University',
+        })
+        .expect(400);
+      expect(typed.body.code).toBe('UNIVERSITY_NOT_SUPPORTED');
+      expect(mail.sent).toHaveLength(0);
+      expect(db.user.rows).toHaveLength(0);
     });
 
     it('SUPERVISOR accounts: self-registration needs a university e-mail; an ADMIN can also create them', async () => {
@@ -145,15 +210,13 @@ describe('Student university identity (AppModule integration)', () => {
         role: 'SUPERVISOR',
         studentNumber: undefined,
       }).expect(400);
-      expect(personal.body.code).toBe('SUPERVISOR_UNIVERSITY_EMAIL_REQUIRED');
+      expect(personal.body.code).toBe('PERSONAL_EMAIL_NOT_ALLOWED');
       const otherDomain = await register({
         email: 'sup@other-uni.edu',
         role: 'SUPERVISOR',
         studentNumber: undefined,
       }).expect(400);
-      expect(otherDomain.body.code).toBe(
-        'SUPERVISOR_UNIVERSITY_EMAIL_REQUIRED',
-      );
+      expect(otherDomain.body.code).toBe('UNIVERSITY_EMAIL_DOMAIN_MISMATCH');
 
       await app.get(SupervisorAccountsService).create({
         email: 'sup@um.edu.sa',
@@ -172,6 +235,7 @@ describe('Student university identity (AppModule integration)', () => {
       const user = keep('sup', ok);
       expect(user).toMatchObject({
         role: 'SUPERVISOR',
+        status: 'ACTIVE',
         emailVerified: true,
         profileComplete: true,
         universityIdentity: { required: false, complete: true },
@@ -188,37 +252,41 @@ describe('Student university identity (AppModule integration)', () => {
       ).rejects.toMatchObject({ status: 400 });
     });
 
-    it('student number + separate university e-mail: identity complete at once; both addresses get a link', async () => {
-      const res = await register({
+    it('older accounts: a separate university e-mail is still verified by its own link', async () => {
+      await legacyAccount('sami', {
         email: 'sami@gmail.test',
         firstName: 'Sami',
         lastName: 'Q',
-        studentNumber: ' um-1001 ',
-        universityEmail: 'sami.q@um.edu.sa',
-      }).expect(201);
-      const user = keep('sami', res);
-      expect(user).toMatchObject({
+        studentNumber: 'UM-1001',
+      });
+      const res = await http()
+        .post(`${API}/auth/university-email`)
+        .set(as('sami'))
+        .send({ universityEmail: 'sami.q@um.edu.sa' })
+        .expect(200);
+      expect(res.body.status).toBe('PENDING_VERIFICATION');
+      expect(await me('sami')).toMatchObject({
         email: 'sami@gmail.test',
         studentNumber: 'UM-1001',
         profileComplete: true,
-        emailVerified: false,
         universityIdentity: { complete: true, satisfiedBy: ['STUDENT_NUMBER'] },
       });
-      expect(lastCode('sami@gmail.test')).not.toBeNull();
       expect(
         lastLink('sami.q@um.edu.sa', 'verify-university-email'),
       ).not.toBeNull();
     });
 
     it('an older account with only a pending university e-mail is incomplete until its link is used', async () => {
-      const res = await register({
+      await legacyAccount('hala', {
         email: 'hala@gmail.test',
         firstName: 'Hala',
         lastName: 'R',
-        universityEmail: 'Hala.R@UM.edu.sa',
-      }).expect(201);
-      keep('hala', res);
-      dropStudentNumber('hala'); // as accounts created before student numbers were required
+      });
+      await http()
+        .post(`${API}/auth/university-email`)
+        .set(as('hala'))
+        .send({ universityEmail: 'Hala.R@UM.edu.sa' })
+        .expect(200);
       const user = await me('hala');
       expect(user).toMatchObject({
         profileComplete: false,
@@ -226,38 +294,25 @@ describe('Student university identity (AppModule integration)', () => {
         pendingUniversityEmail: 'hala.r@um.edu.sa',
         universityIdentity: { complete: false, satisfiedBy: [] },
       });
-      // two different mailboxes, two links
-      expect(lastCode('hala@gmail.test')).not.toBeNull();
       expect(
         lastLink('hala.r@um.edu.sa', 'verify-university-email'),
       ).not.toBeNull();
     });
 
-    it("the university e-mail must belong to the university's configured domains", async () => {
-      const res = await register({
-        email: 'x1@gmail.test',
-        universityEmail: 'x1@gmail.test',
-      }).expect(400);
-      expect(res.body.code).toBe('UNIVERSITY_EMAIL_DOMAIN_MISMATCH');
-      // a personal mailbox is never a university e-mail, even without configured domains
-      const personal = await register({
-        email: 'x2@gmail.com',
-        universityId: uniOther,
-        accountEmailIsUniversityEmail: true,
-      }).expect(400);
-      expect(personal.body.code).toBe('UNIVERSITY_EMAIL_DOMAIN_MISMATCH');
-      expect(res.body.details.allowedDomains).toEqual(['um.edu.sa']);
-    });
-
-    it('account e-mail on a university domain (subdomains too) is the university e-mail: one address, one link', async () => {
+    it('account e-mail on an approved domain (listed subdomain) is the university e-mail: one address, one code', async () => {
       const before = mail.sent.length;
       const res = await register({
-        email: 'ziad@student.um.edu.sa',
+        email: '  Ziad@Student.UM.edu.sa ',
         firstName: 'Ziad',
       }).expect(201);
       const user = keep('ziad', res);
-      expect(user.pendingUniversityEmail).toBe('ziad@student.um.edu.sa');
-      expect(mail.sent.length).toBe(before + 1); // only the account verification e-mail
+      expect(user).toMatchObject({
+        email: 'ziad@student.um.edu.sa',
+        pendingUniversityEmail: 'ziad@student.um.edu.sa',
+        emailVerified: false,
+      });
+      expect(mail.sent.length).toBe(before + 1); // only the verification code
+      expect(mail.sent[mail.sent.length - 1].to).toBe('ziad@student.um.edu.sa');
       await http()
         .post(`${API}/auth/verify-email/code`)
         .send({
@@ -266,6 +321,7 @@ describe('Student university identity (AppModule integration)', () => {
         })
         .expect(200);
       expect(await me('ziad')).toMatchObject({
+        status: 'ACTIVE',
         emailVerified: true,
         universityEmail: 'ziad@student.um.edu.sa',
         pendingUniversityEmail: null,
@@ -276,11 +332,10 @@ describe('Student university identity (AppModule integration)', () => {
       });
     });
 
-    it('no domains configured: accountEmailIsUniversityEmail marks the account e-mail as the university e-mail', async () => {
+    it('another university: its own approved domain; a second address is refused', async () => {
       const res = await register({
         email: 'mona@other.edu',
         universityId: uniOther,
-        accountEmailIsUniversityEmail: true,
       }).expect(201);
       keep('mona', res);
       expect(res.body.user.pendingUniversityEmail).toBe('mona@other.edu');
@@ -297,23 +352,22 @@ describe('Student university identity (AppModule integration)', () => {
       const mismatch = await register({
         email: 'mo2@other.edu',
         universityId: uniOther,
-        accountEmailIsUniversityEmail: true,
         universityEmail: 'other@other.edu',
       }).expect(400);
       expect(mismatch.body.code).toBe('UNIVERSITY_EMAIL_MISMATCH');
     });
 
-    it('a university e-mail used by another account (as university or account e-mail) is refused', async () => {
-      const a = await register({
-        email: 'dup1@gmail.test',
-        universityEmail: 'ziad@student.um.edu.sa',
+    it('an address already used by another account is refused (any letter case)', async () => {
+      for (const email of ['ZIAD@student.um.edu.sa', 'sup@um.edu.sa']) {
+        const res = await register({ email }).expect(409);
+        expect(res.body.code).toBe('EMAIL_ALREADY_REGISTERED');
+      }
+      // a student number held by a verified student stays taken
+      const number = await register({
+        email: 'copy@um.edu.sa',
+        studentNumber: 'UM-1001',
       }).expect(409);
-      expect(a.body.code).toBe('UNIVERSITY_EMAIL_TAKEN');
-      const b = await register({
-        email: 'dup2@gmail.test',
-        universityEmail: 'sup@um.edu.sa', // the supervisor's account e-mail
-      }).expect(409);
-      expect(b.body.code).toBe('UNIVERSITY_EMAIL_TAKEN');
+      expect(number.body.code).toBe('STUDENT_NUMBER_TAKEN');
     });
   });
 

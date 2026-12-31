@@ -162,6 +162,10 @@ model User {
   avatar                    String?
   bio                       String?
   isActive                  Boolean   @default(true)
+  /// PENDING_VERIFICATION until the university e-mail is verified with the e-mailed code.
+  /// Pending accounts cannot use the product, are not counted as registered users, and
+  /// self-registrations still pending after 24 hours are removed.
+  status                    AccountStatus @default(ACTIVE)
   // P16: safe identifier students type to invite each other (unique per university)
   studentNumber             String?
   // University identity (STUDENT): a student number OR a VERIFIED university e-mail.
@@ -214,6 +218,7 @@ model User {
 
   @@unique([universityId, studentNumber])
   @@index([universityId])
+  @@index([status, createdAt])
   @@map("users")
 }
 
@@ -221,6 +226,11 @@ enum UserRole {
   ADMIN
   SUPERVISOR
   STUDENT
+}
+
+enum AccountStatus {
+  PENDING_VERIFICATION
+  ACTIVE
 }
 
 // ============================================

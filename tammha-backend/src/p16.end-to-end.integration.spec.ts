@@ -150,10 +150,10 @@ describe('P16 end-to-end flow (AppModule integration)', () => {
   beforeAll(async () => {
     db = createInMemoryPrisma();
     uni1 = (await db.university.create({
-      data: { name: 'Sample University', code: 'SAMPLE' },
+      data: { name: 'Sample University', code: 'SAMPLE', emailDomains: ['uni.test'] },
     }))!.id;
     uni2 = (await db.university.create({
-      data: { name: 'Other University', code: 'OTHER' },
+      data: { name: 'Other University', code: 'OTHER', emailDomains: ['uni.test'] },
     }))!.id;
     const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
       .overrideProvider(PrismaService)

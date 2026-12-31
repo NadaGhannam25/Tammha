@@ -1,6 +1,6 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { UserRole } from '@prisma/client';
+import { AccountStatus, UserRole } from '@prisma/client';
 import * as bcrypt from 'bcrypt';
 import { PrismaService } from '@/prisma/prisma.service';
 import { emailEquals } from '@common/utils/email.util';
@@ -31,6 +31,8 @@ export class UsersService {
     studentNumber?: string | null;
     preferredLanguage?: 'ar' | 'en';
     pendingUniversityEmail?: string | null;
+    /** new accounts start PENDING_VERIFICATION until their e-mail is verified */
+    status?: AccountStatus;
   }) {
     const hashedPassword = await bcrypt.hash(
       userData.password,
@@ -48,6 +50,7 @@ export class UsersService {
         universityId: userData.universityId,
         studentNumber: userData.studentNumber ?? null,
         pendingUniversityEmail: userData.pendingUniversityEmail ?? null,
+        status: userData.status ?? AccountStatus.PENDING_VERIFICATION,
       },
     });
   }

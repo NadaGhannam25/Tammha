@@ -5,7 +5,8 @@
 //   ?mode=activate        → POST /auth/activate-account { token, newPassword } (supervisor accounts)
 // verify-email.html      → P17: 6-digit code. POST /auth/verify-email/code { email, code },
 //                          POST /auth/verify-email/resend { email } (60 s countdown),
-//                          POST /auth/verify-email/change-email { currentEmail, password, newEmail };
+//                          POST /auth/verify-email/change-email { currentEmail, password, newEmail }
+//                          ("Change university email": an approved address of the same university only);
 //                          ?token=… (links sent before P17) → POST /auth/verify-email { token }
 // verify-university-email.html → POST /auth/verify-university-email { token }
 // Password rule = backend: 8–128 characters with at least one letter and one digit.
@@ -179,12 +180,12 @@
           <button class="auth-primary-button vcode__submit" type="submit">${esc(T('تأكيد', 'Verify'))}</button>
         </form>
         <div class="vcode__resend"><button class="vcode__link" type="button" id="vcodeResend" disabled></button></div>
-        <p class="vcode__hint">${esc(T('لم تجد الرسالة؟ تحقق من مجلد Junk أو Other. قد تحجب بعض صناديق البريد الجامعي الرسائل، والبريد الشخصي يصل عادة.', 'Not in your inbox? Check the Junk or Other folder. Some university mailboxes block messages; a personal email usually works.'))}</p>
-        <button class="vcode__link vcode__other" type="button" id="vcodeOther">${esc(T('ما وصلك الرمز؟ جرّب بريدًا آخر', 'No code? Try another email'))}</button>
+        <p class="vcode__hint">${esc(T('لم تجد الرسالة؟ تحقق من مجلد Junk أو Other، وتأكد من أن بريدك الجامعي مكتوب بشكل صحيح.', 'Not in your inbox? Check the Junk or Other folder, and make sure your university email is spelled correctly.'))}</p>
+        <button class="vcode__link vcode__other" type="button" id="vcodeOther">${esc(T('تغيير البريد الجامعي', 'Change university email'))}</button>
         <form class="vcode__change" id="vcodeChange" hidden novalidate>
-          <p class="vcode__change-text">${esc(T('إذا لم يصلك رمز التحقق على بريدك الحالي، فبإمكانك استخدام بريد إلكتروني آخر، كبريدك الشخصي.', 'If the verification code has not reached your current email, you may use another email address, such as your personal email.'))}</p>
-          <p class="vcode__change-note">${esc(T('سيُرسل رمز التحقق إلى البريد الجديد، ويُعتمد بريدًا لحسابك بعد تأكيده.', 'The verification code will be sent to the new address, which becomes your account email once confirmed.'))}</p>
-          <label><span>${esc(T('البريد الإلكتروني الجديد', 'New email address'))}</span><input type="email" id="vcodeNewEmail" dir="ltr" autocomplete="email" placeholder="name@example.com" required></label>
+          <p class="vcode__change-text">${esc(T('كتبت البريد خطأ؟ صحّحه هنا دون إعادة التسجيل. يُقبل البريد الجامعي الرسمي لجامعتك فقط، ولا يُقبل البريد الشخصي.', 'Typed the wrong email? Correct it here without registering again. Only the official email of your university is accepted; personal emails are not.'))}</p>
+          <p class="vcode__change-note">${esc(T('سيُلغى الرمز السابق، ويُرسل رمز جديد إلى البريد المصحَّح.', 'The previous code stops working and a new code is sent to the corrected address.'))}</p>
+          <label><span>${esc(T('البريد الجامعي الصحيح', 'Correct university email'))}</span><input type="email" id="vcodeNewEmail" dir="ltr" autocomplete="email" placeholder="name@university.edu.sa" required></label>
           ${signedIn ? '' : `<label><span>${esc(T('كلمة المرور', 'Password'))}</span><input type="password" id="vcodePassword" autocomplete="current-password" required></label>`}
           <p class="vcode__error" id="vcodeChangeError" role="alert"></p>
           <div class="vcode__change-actions"><button class="auth-secondary-button" type="button" id="vcodeChangeCancel">${esc(T('رجوع', 'Back'))}</button><button class="auth-primary-button" type="submit">${esc(T('إرسال رمز التحقق', 'Send the code'))}</button></div>
@@ -265,17 +266,37 @@
         } catch (err) {
           errEl.textContent = err.code === 'VERIFICATION_CODE_INVALID' ? T('الرمز غير صحيح أو انتهت صلاحيته. اطلب رمزًا جديدًا إذا لزم.', 'The code is incorrect or has expired. Ask for a new code if needed.') : Api.message(err);
           digits.forEach((d) => { d.value = ''; }); digits[0].focus();
+          // an older account on a personal or foreign address: it must move to the university e-mail first
+          if (['PERSONAL_EMAIL_NOT_ALLOWED', 'UNIVERSITY_EMAIL_DOMAIN_MISMATCH'].includes(err.code)) { openChange(true); actions.querySelector('#vcodeChangeError').textContent = Api.message(err); }
         } finally { btn.disabled = false; }
       });
 
-      // another address (unverified accounts): new e-mail + password
+      // correct the university e-mail (unverified accounts): checked here against the
+      // approved domains of the user's university, and again by the server
+      const PERSONAL = ['gmail.com', 'googlemail.com', 'hotmail.com', 'hotmail.sa', 'outlook.com', 'outlook.sa', 'live.com', 'live.sa', 'msn.com', 'yahoo.com', 'ymail.com', 'icloud.com', 'me.com', 'mac.com', 'aol.com', 'proton.me', 'protonmail.com', 'pm.me', 'gmx.com', 'mail.com', 'yandex.com', 'zoho.com'];
+      const PERSONAL_LABELS = ['gmail', 'googlemail', 'hotmail', 'outlook', 'live', 'yahoo', 'icloud', 'protonmail', 'proton', 'aol', 'gmx', 'yandex'];
+      let myDomains = [];
+      const myUniversityId = Api.session()?.user?.universityId;
+      if (myUniversityId) {
+        Api.get('/universities', { auth: false }).then((list) => {
+          const u = (Array.isArray(list) ? list : []).find((x) => x.id === myUniversityId);
+          myDomains = (u && u.emailDomains) || [];
+          if (myDomains[0]) actions.querySelector('#vcodeNewEmail').placeholder = `name@${myDomains[0]}`;
+        }).catch(() => { /* the server still checks */ });
+      }
+      function checkDomain(value) {
+        const d = value.trim().toLowerCase().split('@').pop();
+        if (PERSONAL.includes(d) || PERSONAL_LABELS.includes(d.split('.')[0])) return T('لا يُقبل البريد الشخصي (Gmail وOutlook وHotmail وYahoo وiCloud وغيرها). استخدم بريدك الجامعي الرسمي.', 'Personal emails (Gmail, Outlook, Hotmail, Yahoo, iCloud …) are not accepted. Use your official university email.');
+        if (myDomains.length && !myDomains.includes(d)) return T(`هذا البريد لا يتبع جامعتك. المقبول: ${myDomains.map((x) => '@' + x).join('، ')}`, `This email does not belong to your university. Accepted: ${myDomains.map((x) => '@' + x).join(', ')}`);
+        return '';
+      }
       const change = actions.querySelector('#vcodeChange');
       const other = actions.querySelector('#vcodeOther');
       // its own view: the code part is hidden while the new address is typed
       const codeTitle = title.textContent;
       const openChange = (on) => {
         actions.classList.toggle('is-changing', on); change.hidden = !on; other.hidden = on;
-        title.textContent = on ? T('استخدام بريد آخر', 'Use another email') : codeTitle;
+        title.textContent = on ? T('تغيير البريد الجامعي', 'Change university email') : codeTitle;
         if (on) actions.querySelector('#vcodeNewEmail').focus(); else digits[0].focus();
       };
       other.addEventListener('click', () => openChange(true));
@@ -286,6 +307,8 @@
         const newEmail = actions.querySelector('#vcodeNewEmail').value.trim();
         const pwd = actions.querySelector('#vcodePassword'); const password = pwd ? pwd.value : '';
         if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(newEmail)) { cErr.textContent = T('اكتب بريدًا إلكترونيًا صحيحًا.', 'Enter a valid email address.'); return; }
+        const domainProblem = checkDomain(newEmail);
+        if (domainProblem) { cErr.textContent = domainProblem; return; }
         if (pwd && !password) { cErr.textContent = T('اكتب كلمة المرور.', 'Enter your password.'); return; }
         if (!signedIn && !email) { cErr.textContent = T('سجّل الدخول أولًا.', 'Sign in first.'); return; }
         const btn = change.querySelector('[type="submit"]'); btn.disabled = true;
@@ -303,7 +326,7 @@
           note.textContent = T('أرسلنا رمزًا جديدًا إلى البريد الجديد.', 'A new code was sent to the new email.');
           countdown(r.retryAfterSeconds || 60);
         } catch (err) {
-          const map = { EMAIL_TAKEN: T('هذا البريد مستخدم في حساب آخر.', 'This email is used by another account.'), EMAIL_UNCHANGED: T('اكتب بريدًا مختلفًا عن الحالي.', 'Enter a different email.'), EMAIL_ALREADY_VERIFIED: T('بريدك مؤكَّد مسبقًا.', 'Your email is already verified.'), SUPERVISOR_UNIVERSITY_EMAIL_REQUIRED: T('حساب المشرف يستخدم البريد الجامعي فقط.', 'Supervisor accounts use a university email only.') };
+          const map = { EMAIL_TAKEN: T('هذا البريد مستخدم في حساب آخر.', 'This email is used by another account.'), EMAIL_UNCHANGED: T('اكتب بريدًا مختلفًا عن الحالي.', 'Enter a different email.'), EMAIL_ALREADY_VERIFIED: T('بريدك مؤكَّد مسبقًا.', 'Your email is already verified.'), SUPERVISOR_UNIVERSITY_EMAIL_REQUIRED: T('حساب المشرف يستخدم البريد الجامعي فقط.', 'Supervisor accounts use a university email only.'), VERIFICATION_RECENTLY_SENT: T('أُرسل عدد كبير من الرموز. انتظر قليلًا ثم حاول مرة أخرى.', 'Too many codes were sent. Wait a little and try again.') };
           cErr.textContent = err.status === 401 ? T('كلمة المرور غير صحيحة.', 'The password is incorrect.') : (map[err.code] || Api.message(err));
         } finally { btn.disabled = false; }
       });

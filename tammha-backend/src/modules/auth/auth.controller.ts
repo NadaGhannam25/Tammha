@@ -110,12 +110,13 @@ export class AuthController {
   @StrictRateLimit()
   @HttpCode(HttpStatus.CREATED)
   @ApiOperation({
-    summary: 'Register a new student account',
+    summary: 'Register a student or academic supervisor account',
     description:
-      'Public self-registration is for STUDENT accounts only. Required: university, student number ' +
-      '(student ID) and a university e-mail (the account e-mail on the university domain, or universityEmail). ' +
-      'Full access starts after the e-mail verification. Supervisor accounts are created by an ADMIN ' +
-      '(POST /admin/supervisors) and activated by e-mail (POST /auth/activate-account).',
+      'The account e-mail must be an official e-mail of the selected university: its domain must exactly match ' +
+      "the university's allowlist (GET /universities -> emailDomains). Personal mailboxes and look-alike domains " +
+      'are refused. Students also give their student number. The account starts PENDING_VERIFICATION: a 6-digit ' +
+      'code is sent to that address, and only the verification flow works until it is entered. Unverified ' +
+      'registrations are removed after 24 hours.',
   })
   @ApiResponse({
     status: 201,
@@ -125,7 +126,9 @@ export class AuthController {
   @ApiResponse({
     status: 400,
     description:
-      'Invalid input, STUDENT_NUMBER_REQUIRED, UNIVERSITY_EMAIL_REQUIRED, UNIVERSITY_EMAIL_DOMAIN_MISMATCH, SUPERVISOR_UNIVERSITY_EMAIL_REQUIRED or ADMIN role attempted',
+      'Invalid input, STUDENT_NUMBER_REQUIRED, INVALID_EMAIL, PERSONAL_EMAIL_NOT_ALLOWED, UNIVERSITY_EMAIL_DOMAIN_MISMATCH, ' +
+      'UNIVERSITY_EMAIL_DOMAINS_NOT_CONFIGURED, UNIVERSITY_NOT_SUPPORTED, UNIVERSITY_EMAIL_MISMATCH or ADMIN role attempted ' +
+      '(details.messageAr: Arabic wording, details.allowedDomains: accepted domains)',
   })
   @ApiResponse({
     status: 409,
@@ -291,10 +294,11 @@ export class AuthController {
   @StrictRateLimit()
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
-    summary: 'Use another e-mail address (unverified accounts only)',
+    summary: 'Change university e-mail (unverified accounts only)',
     description:
-      'Public. Needs the account password. The account e-mail becomes newEmail, codes sent to the old ' +
-      'address stop working and a new code is sent to newEmail. Supervisors must stay on their university domain.',
+      'Public. Needs the account password. newEmail must be an approved e-mail of the same university ' +
+      '(exact domain match; personal mailboxes refused). The account e-mail becomes newEmail, codes sent to the ' +
+      'old address stop working and a new code is sent to newEmail (counts towards the 5 codes per hour).',
   })
   @ApiResponse({ status: 200 })
   @ApiResponse({ status: 401, description: 'Invalid email or password' })
@@ -304,7 +308,8 @@ export class AuthController {
   })
   @ApiResponse({
     status: 400,
-    description: 'EMAIL_UNCHANGED, SUPERVISOR_UNIVERSITY_EMAIL_REQUIRED',
+    description:
+      'EMAIL_UNCHANGED, INVALID_EMAIL, PERSONAL_EMAIL_NOT_ALLOWED, UNIVERSITY_EMAIL_DOMAIN_MISMATCH; 429 VERIFICATION_RECENTLY_SENT',
   })
   changeUnverifiedEmail(@Body() dto: ChangeUnverifiedEmailDto) {
     return this.authService.changeUnverifiedEmail(

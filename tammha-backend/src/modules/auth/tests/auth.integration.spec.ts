@@ -34,7 +34,11 @@ describe('Auth (integration)', () => {
   beforeAll(async () => {
     db = createInMemoryPrisma();
     const uni = await db.university.create({
-      data: { name: 'Test University', code: 'TU' },
+      data: {
+        name: 'Test University',
+        code: 'TEST-UNI',
+        emailDomains: ['test.local', 'uni.example'],
+      },
     });
     universityId = uni!.id;
 
@@ -117,22 +121,24 @@ describe('Auth (integration)', () => {
       .expect(400);
     expect(noNumber.body.code).toBe('STUDENT_NUMBER_REQUIRED');
 
-    const noUniEmail = await http()
+    // the account e-mail must be on an approved domain of the selected university
+    const otherDomain = await http()
       .post('/api/v1/auth/register')
       .send({
         ...base,
-        email: 'n2@uni.example',
+        email: 'n2@other-uni.example',
         studentNumber: 'int-002',
         accountEmailIsUniversityEmail: undefined,
       })
       .expect(400);
-    expect(noUniEmail.body.code).toBe('UNIVERSITY_EMAIL_REQUIRED');
+    expect(otherDomain.body.code).toBe('UNIVERSITY_EMAIL_DOMAIN_MISMATCH');
+    expect(otherDomain.body.details.messageAr).toBeTruthy();
 
     const personal = await http()
       .post('/api/v1/auth/register')
       .send({ ...base, email: 'n3@gmail.com', studentNumber: 'int-003' })
       .expect(400);
-    expect(personal.body.code).toBe('UNIVERSITY_EMAIL_DOMAIN_MISMATCH');
+    expect(personal.body.code).toBe('PERSONAL_EMAIL_NOT_ALLOWED');
 
     // supervisors register themselves with a university address (never a personal one)
     const personalSup = await http()
@@ -145,7 +151,7 @@ describe('Auth (integration)', () => {
         universityId,
       })
       .expect(400);
-    expect(personalSup.body.code).toBe('SUPERVISOR_UNIVERSITY_EMAIL_REQUIRED');
+    expect(personalSup.body.code).toBe('PERSONAL_EMAIL_NOT_ALLOWED');
     expect(db.user.rows.some((u) => u.email === 'sup@gmail.com')).toBe(false);
 
     const supervisor = await http()

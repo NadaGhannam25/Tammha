@@ -49,6 +49,7 @@ describe('AuthController', () => {
     emailVerifiedAt: null,
     onboardingCompletedAt: null,
     isActive: true,
+    status: 'ACTIVE' as const,
     createdAt: new Date(),
     updatedAt: new Date(),
   };

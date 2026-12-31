@@ -50,15 +50,19 @@ describe('university identity rules', () => {
     }
   });
 
-  it('domains: optional until configured; exact domain or subdomain; never a look-alike', () => {
-    // no domains configured: any address except personal mailbox providers
-    expect(emailDomainAllowed('a@uni.example', [])).toBe(true);
+  it('domains: exact match only; nothing accepted until configured; never a look-alike', () => {
+    // no domains configured: nothing is accepted
+    expect(emailDomainAllowed('a@uni.example', [])).toBe(false);
     expect(emailDomainAllowed('a@gmail.com', [])).toBe(false);
-    expect(emailDomainAllowed('a@Outlook.com', [])).toBe(false);
-    expect(emailDomainAllowed('a@um.edu.sa', ['UM.edu.sa'])).toBe(true);
+    expect(emailDomainAllowed('a@Outlook.com', ['outlook.com'])).toBe(false);
+    expect(emailDomainAllowed(' A@UM.edu.sa ', ['UM.edu.sa'])).toBe(true);
+    // subdomains match only when listed
     expect(emailDomainAllowed('a@student.um.edu.sa', ['@um.edu.sa'])).toBe(
-      true,
+      false,
     );
+    expect(
+      emailDomainAllowed('a@student.um.edu.sa', ['um.edu.sa', 'student.um.edu.sa']),
+    ).toBe(true);
     expect(emailDomainAllowed('a@notum.edu.sa', ['um.edu.sa'])).toBe(false);
     expect(emailDomainAllowed('a@um.edu.sa.evil.com', ['um.edu.sa'])).toBe(
       false,

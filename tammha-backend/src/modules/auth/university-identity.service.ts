@@ -7,7 +7,7 @@ import {
   Logger,
   NotFoundException,
 } from '@nestjs/common';
-import { AuthTokenType, User, UserRole } from '@prisma/client';
+import { AccountStatus, AuthTokenType, User, UserRole } from '@prisma/client';
 import { PrismaService } from '@/prisma/prisma.service';
 import { AuthUser } from '@common/types/auth-user.type';
 import { emailEquals } from '@common/utils/email.util';
@@ -16,6 +16,7 @@ import {
   emailDomainAllowed,
   emailMatchesConfiguredDomain,
 } from '@common/identity/university-email';
+import { effectiveEmailDomains } from '@common/identity/university-email-domains';
 import {
   identityMissingAtInput,
   UniversityIdentityState,
@@ -63,8 +64,9 @@ export interface UniversityEmailRequestResult {
  *   requested address waits in pendingUniversityEmail).
  * - When the university e-mail IS the account e-mail, verifying either one verifies both:
  *   the student never types or confirms a second address.
- * - Domains: validated against universities.emailDomains when the operator configured
- *   them; otherwise any well-formed address is accepted (it must still be verified).
+ * - Domains: validated with exact matching against the university's allowlist
+ *   (effectiveEmailDomains: the central list plus universities.emailDomains). Personal
+ *   and unlisted domains are refused.
  */
 @Injectable()
 export class UniversityIdentityService {
@@ -287,7 +289,10 @@ export class UniversityIdentityService {
           universityEmail: email,
           universityEmailVerifiedAt: now,
           pendingUniversityEmail: null,
-          ...(alsoAccountEmail && { emailVerifiedAt: now }),
+          ...(alsoAccountEmail && {
+            emailVerifiedAt: now,
+            status: AccountStatus.ACTIVE,
+          }),
         },
       });
     } catch (error) {
@@ -327,8 +332,8 @@ export class UniversityIdentityService {
     }
     const university = await this.prisma.university.findUnique({
       where: { id: universityId },
-      select: { emailDomains: true },
+      select: { code: true, emailDomains: true },
     });
-    return university?.emailDomains ?? [];
+    return university ? effectiveEmailDomains(university) : [];
   }
 }

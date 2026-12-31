@@ -57,7 +57,7 @@ describe('E-mail delivery over SMTP (integration)', () => {
   const tokens: Record<string, string> = {};
   const ids: Record<string, string> = {};
   // account e-mails are stored lower-case
-  const email = (k: string) => `${k.toLowerCase()}@gmail.test`;
+  const email = (k: string) => `${k.toLowerCase()}@um.edu.sa`;
   const p = { projectId: '', teamId: '', code: '', taskId: '' };
 
   const http = () => request(app.getHttpServer());
@@ -282,18 +282,12 @@ describe('E-mail delivery over SMTP (integration)', () => {
 
     it('SMTP down during registration: the account is still created; the code is retried in the background', async () => {
       smtp.failNext({ code: 'ECONNECTION' });
-      await register('omar', 'STUDENT', {
-        universityEmail: 'omar.k@um.edu.sa',
-      });
+      await register('omar', 'STUDENT');
       expect(app.get(AccountEmailService).pendingRetries).toBe(1);
       expect(db.user.rows.some((u: any) => u.email === email('omar'))).toBe(
         true,
       );
-      // the university-e-mail link (separate address) was still sent
-      expect(
-        linkIn('omar.k@um.edu.sa', 'verify-university-email'),
-      ).not.toBeNull();
-      // a new account link on request
+      // a new code on request
       for (const t of db.authToken.rows as any[]) {
         if (t.userId === ids.omar) t.createdAt = new Date(Date.now() - 120_000);
       }
@@ -302,26 +296,8 @@ describe('E-mail delivery over SMTP (integration)', () => {
         .set(as('omar'))
         .expect(200);
       await verify('omar');
-      // account e-mail verified, university e-mail (separate address) not yet: no full access
-      const gated = await http()
-        .get(`${API}/dashboard/student`)
-        .set(as('omar'))
-        .expect(403);
-      expect(gated.body).toMatchObject({
-        code: 'UNIVERSITY_EMAIL_NOT_VERIFIED',
-        details: { pending: true },
-      });
-      // the university e-mail route itself stays reachable (a new link is sent)
-      const again = await http()
-        .post(`${API}/auth/university-email`)
-        .set(as('omar'))
-        .send({ universityEmail: 'omar.k@um.edu.sa' })
-        .expect(200);
-      expect(again.body.status).toBe('PENDING_VERIFICATION');
-      await http()
-        .post(`${API}/auth/verify-university-email`)
-        .send({ token: linkIn('omar.k@um.edu.sa', 'verify-university-email') })
-        .expect(200);
+      // the account e-mail is the university e-mail: one code verifies both
+      await http().get(`${API}/dashboard/student`).set(as('omar')).expect(200);
       await register('supA', 'SUPERVISOR'); // activation verifies the e-mail
       smtp.reset();
     });
@@ -333,12 +309,11 @@ describe('E-mail delivery over SMTP (integration)', () => {
       await http()
         .post(`${API}/teams/${p.teamId}/student-invitations`)
         .set(as('leila'))
-        .send({ universityEmail: 'omar.k@um.edu.sa' })
+        .send({ universityEmail: email('omar') })
         .expect(201);
       expect(mailsTo('omar', 'TEAM_INVITATION')).toHaveLength(1);
       const result = await flush();
       expect(result.sent).toBeGreaterThanOrEqual(1);
-      expect(smtp.to('omar.k@um.edu.sa')).toHaveLength(0);
       const [mail] = smtp.to(email('omar'));
       expect(mail).toMatchObject({
         from: 'Tammha <support@tammha.site>',
@@ -586,7 +561,7 @@ describe('E-mail delivery over SMTP (integration)', () => {
       expect(queued.length).toBeGreaterThan(10);
       for (const row of queued as any[]) {
         const user = db.user.rows.find((u: any) => u.id === row.userId);
-        expect(user!.email).toMatch(/@gmail\.test$/);
+        expect(user!.email).toMatch(/@um\.edu\.sa$/);
       }
       // a second dispatch sends nothing again
       const again = await flush();

@@ -11,6 +11,7 @@ import { AuthService, hashRefreshToken } from '../auth.service';
 import { AuthTokensService } from '../auth-tokens.service';
 import { AccountEmailService } from '../account-email.service';
 import { UniversityIdentityService } from '../university-identity.service';
+import { PendingRegistrationsService } from '../pending-registrations.service';
 import { PrismaService } from '@/prisma/prisma.service';
 import { UsersService } from '@modules/users/users.service';
 import { RegisterDto } from '../dto/register.dto';
@@ -21,6 +22,7 @@ describe('AuthService', () => {
 
   const prismaMock = {
     university: { findUnique: jest.fn() },
+    user: { findUnique: jest.fn() },
     refreshToken: {
       create: jest.fn(),
       findUnique: jest.fn(),
@@ -44,7 +46,7 @@ describe('AuthService', () => {
 
   const baseUser = {
     id: 'user-1',
-    email: 'student@test.local',
+    email: 'student@um.edu.sa',
     password: '$2b$04$hashedpasswordplaceholder',
     firstName: 'Test',
     lastName: 'Student',
@@ -58,7 +60,7 @@ describe('AuthService', () => {
   };
 
   const registerDto: RegisterDto = {
-    email: 'student@test.local',
+    email: 'student@um.edu.sa',
     password: 'Password123',
     firstName: 'Test',
     lastName: 'Student',
@@ -73,8 +75,11 @@ describe('AuthService', () => {
     jwtServiceMock.decode.mockReturnValue({ iat: 1000, exp: 4600 });
     prismaMock.university.findUnique.mockResolvedValue({
       id: 'uni-1',
+      code: 'UM',
       isActive: true,
+      emailDomains: [],
     });
+    prismaMock.user.findUnique.mockResolvedValue(null);
     prismaMock.refreshToken.updateMany.mockResolvedValue({ count: 1 });
 
     const module: TestingModule = await Test.createTestingModule({
@@ -84,6 +89,10 @@ describe('AuthService', () => {
         { provide: UsersService, useValue: usersServiceMock },
         { provide: JwtService, useValue: jwtServiceMock },
         { provide: ConfigService, useValue: configServiceMock },
+        {
+          provide: PendingRegistrationsService,
+          useValue: { removeIfExpired: jest.fn().mockResolvedValue(false) },
+        },
         {
           provide: UniversityIdentityService,
           useValue: {
@@ -150,9 +159,7 @@ describe('AuthService', () => {
         })
         .catch((e) => e);
       expect(sup.getStatus()).toBe(400);
-      expect(sup.getResponse().code).toBe(
-        'SUPERVISOR_UNIVERSITY_EMAIL_REQUIRED',
-      );
+      expect(sup.getResponse().code).toBe('PERSONAL_EMAIL_NOT_ALLOWED');
       const noNumber = await service
         .register({ ...registerDto, studentNumber: undefined })
         .catch((e) => e);
@@ -174,6 +181,7 @@ describe('AuthService', () => {
       );
       prismaMock.university.findUnique.mockResolvedValue({
         id: 'uni-1',
+        code: 'UM',
         isActive: false,
       });
       await expect(service.register(registerDto)).rejects.toBeInstanceOf(

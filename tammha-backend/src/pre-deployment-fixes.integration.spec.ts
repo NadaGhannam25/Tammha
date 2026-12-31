@@ -120,7 +120,10 @@ describe('Pre-deployment fixes (AppModule integration)', () => {
 
   describe('academic supervisor self-registration', () => {
     it('refuses a personal or foreign address; a university address registers without a student number', async () => {
-      for (const email of ['dr@gmail.com', 'dr@other.edu']) {
+      for (const [email, code] of [
+        ['dr@gmail.com', 'PERSONAL_EMAIL_NOT_ALLOWED'],
+        ['dr@other.edu', 'UNIVERSITY_EMAIL_DOMAIN_MISMATCH'],
+      ]) {
         const res = await http()
           .post(`${API}/auth/register`)
           .send({
@@ -130,7 +133,7 @@ describe('Pre-deployment fixes (AppModule integration)', () => {
             universityId: uni,
           })
           .expect(400);
-        expect(res.body.code).toBe('SUPERVISOR_UNIVERSITY_EMAIL_REQUIRED');
+        expect(res.body.code).toBe(code);
       }
       const body = await signUp('drnoha', 'SUPERVISOR', false);
       expect(body.user).toMatchObject({

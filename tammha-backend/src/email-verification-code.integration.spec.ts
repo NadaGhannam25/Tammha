@@ -233,20 +233,27 @@ describe('E-mail verification by code (P17, AppModule integration)', () => {
       .post(`${API}/auth/verify-email/change-email/me`)
       .send({ newEmail: 'lama@gmail.com' })
       .expect(401);
-    const res = await http()
+    // a personal mailbox is never accepted as the corrected address
+    const personal = await http()
       .post(`${API}/auth/verify-email/change-email/me`)
       .set(as('lama'))
       .send({ newEmail: 'lama@gmail.com' })
+      .expect(400);
+    expect(personal.body.code).toBe('PERSONAL_EMAIL_NOT_ALLOWED');
+    const res = await http()
+      .post(`${API}/auth/verify-email/change-email/me`)
+      .set(as('lama'))
+      .send({ newEmail: 'lama.k@uni.edu.sa' })
       .expect(200);
-    expect(res.body.email).toBe('lama@gmail.com');
-    const code = lastCode('lama@gmail.com');
+    expect(res.body.email).toBe('lama.k@uni.edu.sa');
+    const code = lastCode('lama.k@uni.edu.sa');
     expect(code).toBeTruthy();
-    await verify('lama@gmail.com', code).expect(200);
+    await verify('lama.k@uni.edu.sa', code).expect(200);
     // once verified, no more changes
     const again = await http()
       .post(`${API}/auth/verify-email/change-email/me`)
       .set(as('lama'))
-      .send({ newEmail: 'lama2@gmail.com' })
+      .send({ newEmail: 'lama2@uni.edu.sa' })
       .expect(409);
     expect(again.body.code).toBe('EMAIL_ALREADY_VERIFIED');
   });
@@ -294,28 +301,29 @@ describe('E-mail verification by code (P17, AppModule integration)', () => {
       .send({
         currentEmail: oldEmail,
         password: PASSWORD,
-        newEmail: 'Noor.Personal@Gmail.com',
+        newEmail: '  Noor.Second@UNI.edu.sa ',
       })
       .expect(200);
-    expect(res.body.email).toBe('noor.personal@gmail.com');
-    const newCode = lastCode('noor.personal@gmail.com');
+    expect(res.body.email).toBe('noor.second@uni.edu.sa');
+    const newCode = lastCode('noor.second@uni.edu.sa');
     expect(newCode).toMatch(/^\d{6}$/);
     await verify(oldEmail, oldCode).expect(400);
     await verify(
-      'noor.personal@gmail.com',
+      'noor.second@uni.edu.sa',
       oldCode === newCode ? wrong(newCode!) : oldCode,
     ).expect(400);
     await verify(
-      'noor.personal@gmail.com',
-      lastCode('noor.personal@gmail.com'),
+      'noor.second@uni.edu.sa',
+      lastCode('noor.second@uni.edu.sa'),
     ).expect(200);
     const login = await http()
       .post(`${API}/auth/login`)
-      .send({ email: 'noor.personal@gmail.com', password: PASSWORD })
+      .send({ email: 'noor.second@uni.edu.sa', password: PASSWORD })
       .expect(200);
     expect(login.body.user).toMatchObject({
-      email: 'noor.personal@gmail.com',
+      email: 'noor.second@uni.edu.sa',
       emailVerified: true,
+      status: 'ACTIVE',
     });
   });
 

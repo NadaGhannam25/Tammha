@@ -9,6 +9,7 @@ import { randomBytes } from 'crypto';
 import { PrismaService } from '@/prisma/prisma.service';
 import { isUniqueConstraintError } from '@common/utils/prisma-errors.util';
 import { emailDomainAllowed } from '@common/identity/university-email';
+import { effectiveEmailDomains } from '@common/identity/university-email-domains';
 import { UsersService } from '@modules/users/users.service';
 import { AuthTokensService } from './auth-tokens.service';
 import { AccountEmailService } from './account-email.service';
@@ -35,7 +36,7 @@ export class SupervisorAccountsService {
   async create(dto: CreateSupervisorDto): Promise<SupervisorAccountDto> {
     const university = await this.prisma.university.findUnique({
       where: { id: dto.universityId },
-      select: { id: true, isActive: true, emailDomains: true },
+      select: { id: true, code: true, isActive: true, emailDomains: true },
     });
     if (!university?.isActive) {
       throw new BadRequestException({
@@ -43,12 +44,13 @@ export class SupervisorAccountsService {
         message: 'universityId does not match an active university',
       });
     }
-    if (!emailDomainAllowed(dto.email, university.emailDomains)) {
+    const allowedDomains = effectiveEmailDomains(university);
+    if (!emailDomainAllowed(dto.email, allowedDomains)) {
       throw new BadRequestException({
         code: 'SUPERVISOR_EMAIL_DOMAIN_MISMATCH',
         message:
           "The supervisor's e-mail must be a university address of this university",
-        details: { allowedDomains: university.emailDomains },
+        details: { allowedDomains },
       });
     }
     let user: User;

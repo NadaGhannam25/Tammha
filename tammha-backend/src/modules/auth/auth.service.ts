@@ -10,7 +10,7 @@ import {
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { JwtService, JwtSignOptions } from '@nestjs/jwt';
-import { AuthTokenType, User, UserRole } from '@prisma/client';
+import { AccountStatus, AuthTokenType, User, UserRole } from '@prisma/client';
 import * as bcrypt from 'bcrypt';
 import { createHash, randomBytes } from 'crypto';
 import { PrismaService } from '@/prisma/prisma.service';
@@ -25,12 +25,17 @@ import { AuthTokensService } from './auth-tokens.service';
 import { AccountEmailService } from './account-email.service';
 import { UniversityIdentityService } from './university-identity.service';
 import { readEmailVerificationRequired } from './email-verification.config';
-import { emailDomainAllowed } from '@common/identity/university-email';
 import {
-  customUniversityCode,
+  checkUniversityEmail,
+  effectiveEmailDomains,
+  normalizeEmailAddress,
+} from '@common/identity/university-email-domains';
+import { universityEmailRejected } from '@common/identity/university-email-errors';
+import {
   findCatalogUniversity,
   normalizeUniversityName,
 } from '@modules/universities/saudi-universities';
+import { PendingRegistrationsService } from './pending-registrations.service';
 
 /** Minimum time between two verification e-mails for one user. */
 const RESEND_COOLDOWN_MS = 60 * 1000;
@@ -78,6 +83,7 @@ export class AuthService {
     private readonly authTokens: AuthTokensService,
     private readonly accountEmail: AccountEmailService,
     private readonly universityIdentity: UniversityIdentityService,
+    private readonly pendingRegistrations: PendingRegistrationsService,
   ) {
     this.jwtExpiration = configService.get<string>(
       'JWT_EXPIRATION',
@@ -104,14 +110,16 @@ export class AuthService {
   readonly emailVerificationRequired: boolean;
 
   /**
-   * Public registration: STUDENT accounts only. A student needs a university student
-   * number AND a university e-mail (the account e-mail on the university's domain, or a
-   * separate `universityEmail`); full access starts once the university e-mail is
-   * verified (JwtAuthGuard). SUPERVISOR accounts are created by an ADMIN
-   * (POST /admin/supervisors) and activated through an e-mailed link.
+   * Public registration (STUDENT or SUPERVISOR). The account e-mail IS the university
+   * e-mail: its domain must exactly match the selected university's allowlist
+   * (effectiveEmailDomains); personal mailboxes (gmail.com, outlook.com …) and look-alike
+   * domains are refused. The account starts PENDING_VERIFICATION: the 6-digit code is
+   * sent to that address only, and nothing but the verification flow works until it is
+   * entered (JwtAuthGuard). Unverified registrations are removed after 24 hours.
    */
   async register(registerDto: RegisterDto) {
-    const { email, password, firstName, lastName } = registerDto;
+    const { password, firstName, lastName } = registerDto;
+    const email = normalizeEmailAddress(registerDto.email);
     const role = registerDto.role ?? UserRole.STUDENT;
     if (role !== UserRole.STUDENT && role !== UserRole.SUPERVISOR) {
       throw new BadRequestException(
@@ -131,39 +139,50 @@ export class AuthService {
     }
 
     const university = await this.resolveRegistrationUniversity(registerDto);
-
-    // SUPERVISOR self-registration: the account e-mail must be a university address of the
-    // chosen university (never a personal mailbox). Owning it is proven by the verification
-    // link; until then the supervisor is not offered to students (see supervision requests).
-    if (isSupervisor && !emailDomainAllowed(email, university.emailDomains)) {
+    const allowedDomains = effectiveEmailDomains(university);
+    const check = checkUniversityEmail(email, allowedDomains);
+    if (!check.ok) throw universityEmailRejected(check);
+    // a separate "university e-mail" must be the same address as the account e-mail
+    if (
+      registerDto.universityEmail &&
+      normalizeEmailAddress(registerDto.universityEmail) !== email
+    ) {
       throw new BadRequestException({
-        code: 'SUPERVISOR_UNIVERSITY_EMAIL_REQUIRED',
+        code: 'UNIVERSITY_EMAIL_MISMATCH',
         message:
-          'Academic supervisors register with their university e-mail address of the selected university',
-        details: { allowedDomains: university.emailDomains ?? [] },
+          'Register with your university e-mail as the account e-mail; a second address is not used.',
+        details: {
+          messageAr:
+            'سجّل ببريدك الجامعي بريدًا للحساب؛ لا يُستخدم بريد ثانٍ.',
+        },
       });
     }
 
-    if (await this.usersService.findByEmail(email)) {
-      throw new ConflictException({
-        code: 'EMAIL_ALREADY_REGISTERED',
-        message: 'Email already registered',
-      });
-    }
-
-    // STUDENT: a student number OR a university e-mail (verified afterwards)
-    const pendingUniversityEmail =
-      role === UserRole.STUDENT && !isSupervisor
-        ? await this.universityIdentity.resolveForRegistration({
-            accountEmail: email,
+    await this.assertEmailFree(email);
+    if (studentNumber) {
+      // an expired, unverified registration does not keep the student number
+      const holder = await this.prisma.user.findUnique({
+        where: {
+          universityId_studentNumber: {
+            universityId: university.id,
             studentNumber,
-            universityEmail: registerDto.universityEmail,
-            accountEmailIsUniversityEmail:
-              registerDto.accountEmailIsUniversityEmail,
-            emailDomains: university.emailDomains ?? [],
-            requireUniversityEmail: true,
-          })
-        : null;
+          },
+        },
+        select: { id: true },
+      });
+      if (holder) await this.pendingRegistrations.removeIfExpired(holder.id);
+    }
+
+    // STUDENT: the account e-mail is also the university e-mail, verified by the same code
+    const pendingUniversityEmail = isSupervisor
+      ? null
+      : await this.universityIdentity.resolveForRegistration({
+          accountEmail: email,
+          studentNumber,
+          accountEmailIsUniversityEmail: true,
+          emailDomains: allowedDomains,
+          requireUniversityEmail: true,
+        });
 
     let user: User;
     try {
@@ -177,6 +196,11 @@ export class AuthService {
         studentNumber,
         pendingUniversityEmail,
         preferredLanguage: registerDto.preferredLanguage ?? 'ar',
+        // without the verification flow (local development, no e-mail provider) the
+        // account works at once, as before
+        status: this.emailVerificationRequired
+          ? AccountStatus.PENDING_VERIFICATION
+          : AccountStatus.ACTIVE,
       });
     } catch (error) {
       if (isUniqueConstraintError(error)) {
@@ -196,11 +220,8 @@ export class AuthService {
       throw error;
     }
 
-    // P16: verification e-mail (best effort; the account works while unverified)
+    // the 6-digit code goes to the approved university address only
     await this.sendVerificationEmail(user);
-    // a separate link for a university e-mail that is not the account e-mail (students)
-    if (!isSupervisor)
-      await this.universityIdentity.sendAfterRegistration(user);
 
     const tokens = await this.generateTokens(user.id, user.email, user.role);
     return {
@@ -211,15 +232,54 @@ export class AuthService {
   }
 
   /**
-   * The university of a new account: a listed university (universityId) or, when it is not
-   * listed, the name the user typed (universityName). A typed name that matches a listed
-   * university (English or Arabic) uses that row; otherwise one row per normalised name is
-   * created (code CUSTOM-…), so everyone who types the same university shares it and the
-   * same-university rules keep working. Such a university has no e-mail domains: any
-   * non-personal address is accepted and must still be verified.
+   * 409 when the address already belongs to an account (as account e-mail or verified
+   * university e-mail). An unverified registration older than 24 hours is removed first,
+   * so an abandoned sign-up never blocks the real owner.
+   */
+  private async assertEmailFree(email: string, exceptUserId?: string) {
+    const existing = await this.usersService.findByEmail(email);
+    if (existing && existing.id !== exceptUserId) {
+      const removed = await this.pendingRegistrations.removeIfExpired(
+        existing.id,
+      );
+      if (!removed) {
+        throw new ConflictException({
+          code: 'EMAIL_ALREADY_REGISTERED',
+          message: 'Email already registered',
+          details: {
+            messageAr: 'هذا البريد مسجّل مسبقًا. سجّل الدخول أو استعد كلمة المرور.',
+          },
+        });
+      }
+    }
+    const asUniversityEmail = await this.prisma.user.findUnique({
+      where: { universityEmail: email },
+      select: { id: true },
+    });
+    if (asUniversityEmail && asUniversityEmail.id !== exceptUserId) {
+      throw new ConflictException({
+        code: 'EMAIL_ALREADY_REGISTERED',
+        message: 'Email already registered',
+        details: {
+          messageAr: 'هذا البريد مسجّل مسبقًا. سجّل الدخول أو استعد كلمة المرور.',
+        },
+      });
+    }
+  }
+
+  /**
+   * The university of a new account: a listed university (universityId) or a typed name
+   * that matches a listed university (English or Arabic). Universities that are not
+   * listed are refused (400 UNIVERSITY_NOT_SUPPORTED): their official e-mail domain is not
+   * known, so no address could be approved.
    */
   private async resolveRegistrationUniversity(dto: RegisterDto) {
-    const select = { id: true, isActive: true, emailDomains: true } as const;
+    const select = {
+      id: true,
+      code: true,
+      isActive: true,
+      emailDomains: true,
+    } as const;
     const inactive = () =>
       new BadRequestException(
         'universityId does not match an active university',
@@ -237,47 +297,46 @@ export class AuthService {
       throw new BadRequestException({
         code: 'UNIVERSITY_REQUIRED',
         message: 'Select your university or type its name',
+        details: { messageAr: 'اختر جامعتك.' },
       });
     }
     const listed = findCatalogUniversity(name);
-    if (listed) {
-      const row = await this.prisma.university.findUnique({
-        where: { code: listed.code },
-        select,
-      });
-      if (row?.isActive) return row;
-    }
-    const sameName = await this.prisma.university.findUnique({
-      where: { name },
-      select,
+    const row = listed
+      ? await this.prisma.university.findUnique({
+          where: { code: listed.code },
+          select,
+        })
+      : await this.prisma.university.findUnique({ where: { name }, select });
+    if (row?.isActive && effectiveEmailDomains(row).length > 0) return row;
+    throw new BadRequestException({
+      code: 'UNIVERSITY_NOT_SUPPORTED',
+      message:
+        'Registration is available for listed universities only. Select your university from the list, or contact support@tammha.site.',
+      details: {
+        messageAr:
+          'التسجيل متاح للجامعات المدرجة فقط. اختر جامعتك من القائمة أو تواصل معنا عبر support@tammha.site.',
+      },
     });
-    if (sameName) {
-      if (!sameName.isActive) throw inactive();
-      return sameName;
-    }
-    const code = customUniversityCode(name);
-    const existing = await this.prisma.university.findUnique({
-      where: { code },
-      select,
+  }
+
+  /** The effective e-mail allowlist of a user's university (empty when none). */
+  private async allowedDomainsOfUser(universityId: string | null) {
+    if (!universityId) return [];
+    const university = await this.prisma.university.findUnique({
+      where: { id: universityId },
+      select: { code: true, emailDomains: true },
     });
-    if (existing) {
-      if (!existing.isActive) throw inactive();
-      return existing;
-    }
-    try {
-      return await this.prisma.university.create({
-        data: { name, code, isActive: true },
-        select,
-      });
-    } catch (error) {
-      if (!isUniqueConstraintError(error)) throw error;
-      const row = await this.prisma.university.findUnique({
-        where: { code },
-        select,
-      });
-      if (row?.isActive) return row;
-      throw inactive();
-    }
+    return university ? effectiveEmailDomains(university) : [];
+  }
+
+  /** ADMIN accounts are not tied to a university domain. */
+  private async assertApprovedAccountEmail(user: User, email: string) {
+    if (user.role === UserRole.ADMIN) return;
+    const check = checkUniversityEmail(
+      email,
+      await this.allowedDomainsOfUser(user.universityId),
+    );
+    if (!check.ok) throw universityEmailRejected(check);
   }
 
   // ==========================================================
@@ -356,12 +415,36 @@ export class AuthService {
       code,
     );
     if (result !== 'OK') throw codeInvalid();
-    await this.prisma.user.updateMany({
-      where: { id: user.id, emailVerifiedAt: null },
-      data: { emailVerifiedAt: new Date() },
-    });
-    await this.universityIdentity.promoteAccountEmail(user.id);
+    // a personal or unapproved address can never activate an account (older sign-ups)
+    await this.assertApprovedAccountEmail(user, user.email);
+    await this.activate(user.id);
     return { message: 'Your e-mail address is verified.', emailVerified: true };
+  }
+
+  /**
+   * Marks the account e-mail verified and the account ACTIVE (idempotent), then verifies
+   * the student's university e-mail when it is the same address.
+   */
+  private async activate(userId: string) {
+    const now = new Date();
+    await this.prisma.user.updateMany({
+      where: { id: userId, emailVerifiedAt: null },
+      data: { emailVerifiedAt: now },
+    });
+    await this.prisma.user.updateMany({
+      where: { id: userId, status: AccountStatus.PENDING_VERIFICATION },
+      data: { status: AccountStatus.ACTIVE },
+    });
+    await this.universityIdentity.promoteAccountEmail(userId);
+  }
+
+  /** true when the account's own e-mail may verify it (approved domain, or an ADMIN). */
+  private async accountEmailApproved(user: User) {
+    if (user.role === UserRole.ADMIN) return true;
+    return checkUniversityEmail(
+      user.email,
+      await this.allowedDomainsOfUser(user.universityId),
+    ).ok;
   }
 
   /**
@@ -381,7 +464,8 @@ export class AuthService {
     }
     const wait = await this.codeWaitSeconds(user.id);
     if (wait > 0) return generic(wait);
-    await this.sendVerificationEmail(user);
+    // codes only go to an approved university address (the user corrects it first)
+    if (await this.accountEmailApproved(user)) await this.sendVerificationEmail(user);
     return generic(RESEND_COOLDOWN_MS / 1000);
   }
 
@@ -425,35 +509,48 @@ export class AuthService {
         message: 'Your e-mail address is already verified',
       });
     }
-    const target = newEmail.trim().toLowerCase();
+    const target = normalizeEmailAddress(newEmail);
     if (target === user.email.toLowerCase()) {
       throw new BadRequestException({
         code: 'EMAIL_UNCHANGED',
         message: 'Enter a different e-mail address',
+        details: { messageAr: 'اكتب بريدًا مختلفًا عن الحالي.' },
       });
     }
-    if (user.role === UserRole.SUPERVISOR) {
-      const university = user.universityId
-        ? await this.prisma.university.findUnique({
-            where: { id: user.universityId },
-            select: { emailDomains: true },
-          })
-        : null;
-      if (!emailDomainAllowed(target, university?.emailDomains ?? [])) {
-        throw new BadRequestException({
-          code: 'SUPERVISOR_UNIVERSITY_EMAIL_REQUIRED',
-          message:
-            'Academic supervisors use their university e-mail address of their university',
-          details: { allowedDomains: university?.emailDomains ?? [] },
+    // the new address must be an approved e-mail of the user's own university
+    await this.assertApprovedAccountEmail(user, target);
+    try {
+      await this.assertEmailFree(target, user.id);
+    } catch (error) {
+      if (error instanceof ConflictException) {
+        throw new ConflictException({
+          code: 'EMAIL_TAKEN',
+          message: 'This e-mail address is already used by another account',
+          details: { messageAr: 'هذا البريد مستخدم في حساب آخر.' },
         });
       }
+      throw error;
     }
-    const other = await this.usersService.findByEmail(target);
-    if (other && other.id !== user.id) {
-      throw new ConflictException({
-        code: 'EMAIL_TAKEN',
-        message: 'This e-mail address is already used by another account',
-      });
+    // each change sends a code: the hourly cap of verification codes still applies
+    const since = new Date(Date.now() - HOUR_MS);
+    const sent = await this.authTokens.countCodesSince(
+      user.id,
+      AuthTokenType.EMAIL_VERIFICATION,
+      since,
+    );
+    if (sent >= VERIFICATION_CODES_PER_HOUR) {
+      throw new HttpException(
+        {
+          code: 'VERIFICATION_RECENTLY_SENT',
+          message:
+            'Too many verification codes were sent. Please wait before trying again.',
+          details: {
+            retryAfterSeconds: await this.codeWaitSeconds(user.id),
+            messageAr: 'أُرسل عدد كبير من الرموز. انتظر قليلًا ثم حاول مرة أخرى.',
+          },
+        },
+        HttpStatus.TOO_MANY_REQUESTS,
+      );
     }
     let updated: User;
     try {
@@ -469,7 +566,16 @@ export class AuthService {
         });
         return tx.user.update({
           where: { id: user.id },
-          data: { email: target },
+          data: {
+            email: target,
+            ...(this.emailVerificationRequired && {
+              status: AccountStatus.PENDING_VERIFICATION,
+            }),
+            // a student's university e-mail follows the account e-mail
+            ...(user.role === UserRole.STUDENT && {
+              pendingUniversityEmail: target,
+            }),
+          },
         });
       });
     } catch (error) {
@@ -477,6 +583,7 @@ export class AuthService {
         throw new ConflictException({
           code: 'EMAIL_TAKEN',
           message: 'This e-mail address is already used by another account',
+          details: { messageAr: 'هذا البريد مستخدم في حساب آخر.' },
         });
       }
       throw error;
@@ -496,12 +603,10 @@ export class AuthService {
       token,
       AuthTokenType.EMAIL_VERIFICATION,
     );
-    await this.prisma.user.updateMany({
-      where: { id: userId, emailVerifiedAt: null },
-      data: { emailVerifiedAt: new Date() },
-    });
-    // the account e-mail may also be the student's university e-mail
-    await this.universityIdentity.promoteAccountEmail(userId);
+    const user = await this.prisma.user.findUnique({ where: { id: userId } });
+    if (!user) throw codeInvalid();
+    await this.assertApprovedAccountEmail(user, user.email);
+    await this.activate(userId);
     return { message: 'Your e-mail address is verified.', emailVerified: true };
   }
 
@@ -515,6 +620,7 @@ export class AuthService {
         message: 'Your e-mail address is already verified',
       });
     }
+    await this.assertApprovedAccountEmail(user, user.email);
     const wait = await this.codeWaitSeconds(user.id);
     if (wait > 0) {
       throw new HttpException(
@@ -578,11 +684,16 @@ export class AuthService {
           message: 'This link is invalid or has expired. Request a new one.',
         });
       }
+      // the link proves the mailbox; it activates the account only for an approved address
+      const proves = !user.emailVerifiedAt && (await this.accountEmailApproved(user));
       await tx.user.update({
         where: { id: userId },
         data: {
           password: await this.usersService.hashPassword(newPassword),
-          emailVerifiedAt: user.emailVerifiedAt ?? new Date(),
+          ...(proves && {
+            emailVerifiedAt: new Date(),
+            status: AccountStatus.ACTIVE,
+          }),
         },
       });
       await tx.refreshToken.updateMany({
@@ -626,6 +737,7 @@ export class AuthService {
         data: {
           password: await this.usersService.hashPassword(newPassword),
           emailVerifiedAt: user.emailVerifiedAt ?? new Date(),
+          status: AccountStatus.ACTIVE,
         },
       });
       await tx.authToken.updateMany({

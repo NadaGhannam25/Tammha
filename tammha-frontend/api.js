@@ -220,7 +220,7 @@
     EMAIL_ALREADY_REGISTERED: ['هذا البريد مسجّل مسبقًا.', 'This email is already registered.'],
     EMAIL_ALREADY_VERIFIED: ['البريد مؤكَّد مسبقًا.', 'This email is already verified.'],
     VERIFICATION_TOKEN_INVALID: ['رابط التأكيد غير صالح أو منتهي الصلاحية.', 'The verification link is invalid or has expired.'],
-    VERIFICATION_RECENTLY_SENT: ['أُرسل رابط قبل قليل. انتظر دقيقة ثم أعد المحاولة.', 'A link was sent a moment ago. Wait a minute and try again.'],
+    VERIFICATION_RECENTLY_SENT: ['أُرسل رمز تحقق قبل قليل. انتظر قليلًا ثم أعد المحاولة.', 'A verification code was sent a moment ago. Wait a little and try again.'],
     RESET_TOKEN_INVALID: ['رابط إعادة التعيين غير صالح أو منتهي الصلاحية.', 'The reset link is invalid or has expired.'],
     ACTIVATION_TOKEN_INVALID: ['رابط التفعيل غير صالح أو منتهي الصلاحية.', 'The activation link is invalid or has expired.'],
     ACCOUNT_ALREADY_ACTIVE: ['الحساب مفعّل مسبقًا. سجّل الدخول.', 'The account is already active. Please sign in.'],
@@ -228,7 +228,14 @@
     STUDENT_NUMBER_REQUIRED: ['الرقم الجامعي مطلوب.', 'The student number is required.'],
     STUDENT_NUMBER_TAKEN: ['الرقم الجامعي مستخدم في حساب آخر.', 'This student number is used by another account.'],
     UNIVERSITY_EMAIL_REQUIRED: ['استخدم البريد الجامعي للجامعة المختارة.', 'Use a university email of the selected university.'],
-    UNIVERSITY_EMAIL_DOMAIN_MISMATCH: ['البريد لا يتبع نطاق الجامعة المختارة.', 'The email does not belong to the selected university.'],
+    UNIVERSITY_EMAIL_DOMAIN_MISMATCH: ['هذا البريد لا يتبع الجامعة المختارة. استخدم بريدك الرسمي التابع لها.', 'This email does not belong to the selected university. Use your official email of that university.'],
+    PERSONAL_EMAIL_NOT_ALLOWED: ['لا يُقبل البريد الشخصي (Gmail وOutlook وHotmail وYahoo وiCloud وغيرها). استخدم بريدك الجامعي الرسمي.', 'Personal email addresses (Gmail, Outlook, Hotmail, Yahoo, iCloud …) are not accepted. Use your official university email.'],
+    UNIVERSITY_EMAIL_DOMAINS_NOT_CONFIGURED: ['التسجيل غير متاح لهذه الجامعة حاليًا لعدم إعداد نطاق بريدها الرسمي. تواصل معنا عبر support@tammha.site.', 'Registration is not available for this university yet because its official email domain is not configured. Contact support@tammha.site.'],
+    UNIVERSITY_NOT_SUPPORTED: ['التسجيل متاح للجامعات المدرجة فقط. اختر جامعتك من القائمة أو تواصل معنا عبر support@tammha.site.', 'Registration is available for listed universities only. Select your university from the list, or contact support@tammha.site.'],
+    UNIVERSITY_EMAIL_MISMATCH: ['سجّل ببريدك الجامعي بريدًا للحساب؛ لا يُستخدم بريد ثانٍ.', 'Register with your university email as the account email; a second address is not used.'],
+    INVALID_EMAIL: ['أدخل بريدًا إلكترونيًا صحيحًا.', 'Enter a valid email address.'],
+    EMAIL_TAKEN: ['هذا البريد مستخدم في حساب آخر.', 'This email is used by another account.'],
+    EMAIL_UNCHANGED: ['اكتب بريدًا مختلفًا عن الحالي.', 'Enter a different email address.'],
     UNIVERSITY_EMAIL_TAKEN: ['البريد الجامعي مستخدم في حساب آخر.', 'This university email is used by another account.'],
     UNIVERSITY_NOT_FOUND: ['الجامعة غير موجودة.', 'The university was not found.'],
     SUPERVISOR_SELF_REGISTRATION_NOT_ALLOWED: ['تُنشئ إدارة الجامعة حسابات المشرفين.', 'Supervisor accounts are created by the university.'],
@@ -306,6 +313,8 @@
       return T(`بلغت الحد المسموح من طلبات الذكاء الاصطناعي. يمكنك المحاولة ${when}.`, `You reached the AI request limit. You can try again ${when}.`);
     }
     if (MESSAGES[code]) return T(...MESSAGES[code]) + ref;
+    // the server's own bilingual wording (details.messageAr next to the English message)
+    if (err.details && typeof err.details.messageAr === 'string' && err.message) return T(err.details.messageAr, err.message);
     if (err.status === 401) return T(...MESSAGES.UNAUTHORIZED);
     if (err.status === 403) return T(...MESSAGES.FORBIDDEN);
     if (err.status === 404) return T(...MESSAGES.NOT_FOUND);

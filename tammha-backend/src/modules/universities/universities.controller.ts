@@ -8,6 +8,7 @@ import {
 } from '@nestjs/swagger';
 import { PrismaService } from '@/prisma/prisma.service';
 import { catalogFor, isCustomUniversityCode } from './saudi-universities';
+import { effectiveEmailDomains } from '@common/identity/university-email-domains';
 
 export class UniversityOptionDto {
   @ApiProperty() id!: string;
@@ -26,9 +27,13 @@ export class UniversityOptionDto {
     type: [String],
     example: ['um.edu.sa'],
     description:
-      'University e-mail domains (subdomains match). Empty = not configured: any university e-mail is accepted (after verification).',
+      'Approved e-mail domains of the university (exact match, students and staff). Empty = registration is not open for it yet.',
   })
   emailDomains!: string[];
+  @ApiProperty({
+    description: 'true when new accounts can register (approved domains are configured)',
+  })
+  registrationOpen!: boolean;
 }
 
 /**
@@ -52,8 +57,11 @@ export class UniversitiesController {
     });
     return rows.map((row) => {
       const listed = catalogFor(row);
+      const emailDomains = effectiveEmailDomains(row);
       return {
         ...row,
+        emailDomains,
+        registrationOpen: emailDomains.length > 0 && !isCustomUniversityCode(row.code),
         nameEn: listed?.en ?? row.name,
         nameAr: listed?.ar ?? row.name,
         type: listed?.type ?? null,

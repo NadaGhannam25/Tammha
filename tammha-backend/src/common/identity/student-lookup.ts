@@ -35,6 +35,7 @@ const SELECT = {
   lastName: true,
   role: true,
   isActive: true,
+  status: true,
   universityId: true,
   studentNumber: true,
   universityEmail: true,
@@ -44,7 +45,7 @@ const SELECT = {
 export type FoundStudent = Prisma.UserGetPayload<{ select: typeof SELECT }>;
 
 /**
- * An active STUDENT of the given university, found by student number or by VERIFIED
+ * An active (verified, not PENDING_VERIFICATION) STUDENT of the given university, found by student number or by VERIFIED
  * university e-mail (unverified/pending addresses never match). null otherwise —
  * callers answer the same 404 for every miss (no account enumeration).
  */
@@ -73,6 +74,7 @@ export async function findStudentByIdentifier(
     !row ||
     row.role !== UserRole.STUDENT ||
     !row.isActive ||
+    row.status !== 'ACTIVE' ||
     row.universityId !== universityId ||
     (identifier.type === 'UNIVERSITY_EMAIL' && !row.universityEmailVerifiedAt)
   ) {

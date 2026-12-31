@@ -11,6 +11,8 @@ import { AccountLifecycleService } from './account-lifecycle.service';
 import { UniversityIdentityService } from './university-identity.service';
 import { SupervisorAccountsService } from './supervisor-accounts.service';
 import { AdminSupervisorsController } from './admin-supervisors.controller';
+import { AdminUsersController } from './admin-users.controller';
+import { PendingRegistrationsService } from './pending-registrations.service';
 import { PrismaModule } from '@/prisma/prisma.module';
 import { UsersModule } from '@modules/users/users.module';
 import {
@@ -49,7 +51,7 @@ import {
       }),
     }),
   ],
-  controllers: [AuthController, AdminSupervisorsController],
+  controllers: [AuthController, AdminSupervisorsController, AdminUsersController],
   providers: [
     AuthService,
     JwtStrategy,
@@ -58,6 +60,7 @@ import {
     AccountLifecycleService,
     UniversityIdentityService,
     SupervisorAccountsService,
+    PendingRegistrationsService,
   ],
   exports: [AuthService, AuthTokensService, AccountEmailService],
 })

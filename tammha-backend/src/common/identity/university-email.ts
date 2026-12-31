@@ -1,56 +1,31 @@
-/** "@Um.Edu.Sa" / ".um.edu.sa" / "um.edu.sa" -> "um.edu.sa" */
-export function normalizeDomain(domain: string): string {
-  return domain
-    .trim()
-    .toLowerCase()
-    .replace(/^[@.]+/, '');
-}
+import {
+  checkUniversityEmail,
+  normalizeDomain,
+  PERSONAL_EMAIL_DOMAINS,
+} from './university-email-domains';
 
-/** Personal mailbox providers: never accepted as a university e-mail. */
-export const PERSONAL_EMAIL_DOMAINS = [
-  'gmail.com',
-  'googlemail.com',
-  'hotmail.com',
-  'outlook.com',
-  'outlook.sa',
-  'live.com',
-  'msn.com',
-  'yahoo.com',
-  'icloud.com',
-  'me.com',
-  'aol.com',
-  'proton.me',
-  'protonmail.com',
-  'gmx.com',
-  'mail.com',
-  'yandex.com',
-];
+export { normalizeDomain, PERSONAL_EMAIL_DOMAINS };
 
 /**
- * True when the e-mail's domain equals a configured university domain or is one of its
- * subdomains (student.um.edu.sa matches um.edu.sa). When the university has no domains
- * configured yet (`npm run university:create -- ... --email-domains a,b`), any address
- * except a personal mailbox provider (gmail.com, outlook.com …) is accepted; it must
- * still be verified.
+ * True when the e-mail's domain is EXACTLY one of the allowed domains (case and spaces
+ * ignored). Subdomains only match when listed (student.um.edu.sa), so look-alike domains
+ * (um.edu.sa.evil.com, fakeum.edu.sa) never match. An empty allowlist accepts nothing,
+ * and personal providers (gmail.com, outlook.com …) are always refused. Callers pass the
+ * university's effective allowlist (effectiveEmailDomains).
  */
 export function emailDomainAllowed(
   email: string,
-  domains: string[] | null | undefined,
+  domains: readonly string[] | null | undefined,
 ): boolean {
-  const configured = (domains ?? []).map(normalizeDomain).filter(Boolean);
-  const at = email.lastIndexOf('@');
-  if (at < 0) return false;
-  const domain = normalizeDomain(email.slice(at + 1));
-  if (configured.length === 0) return !PERSONAL_EMAIL_DOMAINS.includes(domain);
-  return configured.some((d) => domain === d || domain.endsWith(`.${d}`));
+  return checkUniversityEmail(email, domains ?? []).ok;
 }
 
 /** True when domains are configured and the e-mail matches one of them. */
 export function emailMatchesConfiguredDomain(
   email: string,
-  domains: string[] | null | undefined,
+  domains: readonly string[] | null | undefined,
 ): boolean {
-  return (domains ?? []).some(Boolean) && emailDomainAllowed(email, domains);
+  return emailDomainAllowed(email, domains);
 }
 
 /** "n***@um.edu.sa" */
