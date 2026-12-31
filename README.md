@@ -11,7 +11,6 @@ User guide: [Tammha User Guide](https://tammha.site/user-guide.html)
 - [Project overview](#project-overview)
 - [Core features](#core-features)
 - [User roles and workflow](#user-roles-and-workflow)
-- [System architecture](#system-architecture)
 - [Technology stack](#technology-stack)
 - [Repository structure](#repository-structure)
 - [Getting started](#getting-started)
@@ -76,22 +75,7 @@ The AI service summarizes university graduation project handbooks and suggests t
 
 The platform uses external Google Gemini models through an API. It does not train or claim ownership of those models.
 
-## System architecture
-
-Tammha uses a modular, client-server architecture with a separate static frontend, server-side REST API, relational database, managed file storage, and external service integrations.
-
-```mermaid
-flowchart LR
-    U[Students and supervisors] --> F[Static web frontend]
-    F <-->|HTTPS REST API| B[NestJS backend]
-    B --> P[Prisma ORM]
-    P --> D[(PostgreSQL)]
-    B --> S[Supabase Storage]
-    B --> A[Gemini integration]
-    B --> E[Resend email integration]
-    B --> L[LiveKit integration]
-    F <-->|Meeting media| L
-```
+--
 
 - The frontend handles the browser interface and sends requests to the backend.
 - The backend validates inputs, authenticates users, enforces authorization, and processes application logic.
