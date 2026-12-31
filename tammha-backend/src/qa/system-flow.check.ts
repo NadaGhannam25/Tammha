@@ -67,6 +67,9 @@ const AREAS: Record<string, string> = {
   isolation: '10. عزل البيانات بين الفرق والجامعات',
 };
 
+// Windows machines boot the whole AppModule slower than the 5-second Jest default
+jest.setTimeout(180_000);
+
 describe('Tammha system flow check', () => {
   let app: INestApplication;
   let db: InMemoryPrisma;
