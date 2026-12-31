@@ -101,6 +101,10 @@ export class TasksService {
     if (dto.milestoneId) {
       await this.assertMilestoneOfProject(dto.milestoneId, project.id);
     }
+    await this.assertDueWithinMilestone(
+      dto.milestoneId ?? null,
+      dto.dueDate ? new Date(dto.dueDate) : null,
+    );
 
     const status = dto.status ?? TaskStatus.TODO;
     const row = await this.prisma.task.create({
@@ -155,6 +159,16 @@ export class TasksService {
         await this.assertMilestoneOfProject(dto.milestoneId, project.id);
       }
       data.milestoneId = dto.milestoneId;
+    }
+    if (dto.dueDate !== undefined || dto.milestoneId !== undefined) {
+      await this.assertDueWithinMilestone(
+        dto.milestoneId !== undefined ? dto.milestoneId : current.milestoneId,
+        dto.dueDate !== undefined
+          ? dto.dueDate
+            ? new Date(dto.dueDate)
+            : null
+          : current.dueDate,
+      );
     }
 
     if (dto.status && dto.status !== current.status) {
@@ -549,6 +563,29 @@ export class TasksService {
         workspaceError(
           E.ASSIGNEE_NOT_IN_TEAM,
           'Tasks can only be assigned to students of this project team',
+        ),
+      );
+    }
+  }
+
+  /** A task of a stage cannot be due after that stage (same-day times allowed). */
+  private async assertDueWithinMilestone(
+    milestoneId: string | null,
+    dueDate: Date | null,
+  ) {
+    if (!milestoneId || !dueDate) return;
+    const milestone = await this.prisma.milestone.findUnique({
+      where: { id: milestoneId },
+      select: { dueDate: true },
+    });
+    if (
+      milestone &&
+      dueDate.getTime() > milestone.dueDate.getTime() + 24 * 60 * 60 * 1000
+    ) {
+      throw new BadRequestException(
+        workspaceError(
+          E.TASK_AFTER_MILESTONE_DUE,
+          "A task cannot be due after its stage's due date",
         ),
       );
     }

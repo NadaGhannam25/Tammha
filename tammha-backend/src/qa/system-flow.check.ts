@@ -326,8 +326,9 @@ describe('Tammha system flow check', () => {
     await probe('milestones', 'مرحلة بعنوان حرف واحد', 'invalid', add('leader', { title: 'A', dueDate: inDays(20) }));
     await probe('milestones', 'مرحلة بدون تاريخ', 'invalid', add('leader', { title: 'No date' }));
     await probe('milestones', 'مرحلة بترتيب 0', 'invalid', add('leader', { title: 'Order zero', dueDate: inDays(20), order: 0 }));
-    await probe('milestones', 'مرحلة تاريخها في الماضي', 'illogical', add('leader', { title: 'Past stage', dueDate: inDays(-30) }));
+    await probe('milestones', 'مرحلة تاريخها في الماضي (مسموح: تسجيل مرحلة خلصت)', 'valid', add('leader', { title: 'Past stage', dueDate: inDays(-30) }));
     await probe('milestones', 'مرحلة تاريخها بعد نهاية المشروع', 'illogical', add('leader', { title: 'After the end', dueDate: inDays(400) }));
+    await probe('milestones', 'مرحلة ثانية برقم ترتيب مختلف', 'valid', add('leader', { title: 'Chapter 5 - Testing', dueDate: inDays(60), order: 2 }));
     await probe('milestones', 'مرحلتين بنفس رقم الترتيب', 'illogical', add('leader', { title: 'Duplicate order', dueDate: inDays(50), order: 1 }));
     await probe('milestones', 'المشرف يضيف مرحلة', 'invalid', add('sup', { title: 'Supervisor stage', dueDate: inDays(20) }));
     await probe('milestones', 'طالبة من خارج الفريق تضيف مرحلة', 'invalid', add('outsider', { title: 'Outsider stage', dueDate: inDays(20) }));
@@ -344,7 +345,8 @@ describe('Tammha system flow check', () => {
     await probe('tasks', 'إسناد مهمة للمشرف', 'invalid', add('leader', { title: 'For the supervisor', assignedStudentId: id.sup }));
     await probe('tasks', 'إسناد مهمة لطالبة من خارج الفريق', 'invalid', add('leader', { title: 'For an outsider', assignedStudentId: id.outsider }));
     await probe('tasks', 'حالة مهمة غير موجودة "DONE"', 'invalid', add('leader', { title: 'Bad status', status: 'DONE' }));
-    await probe('tasks', 'مهمة موعدها في الماضي', 'illogical', add('leader', { title: 'Already late', dueDate: inDays(-5) }));
+    await probe('tasks', 'مهمة موعدها في الماضي (مسموح: تسجيل مهمة خلصت)', 'valid', add('leader', { title: 'Already late', dueDate: inDays(-5) }));
+    await probe('tasks', 'مهمة موعدها نفس يوم موعد مرحلتها', 'valid', add('leader', { title: 'Same day as its stage', milestoneId: m.id, dueDate: inDays(40) }));
     await probe('tasks', 'مهمة موعدها بعد موعد مرحلتها', 'illogical', add('leader', { title: 'After its stage', milestoneId: m.id, dueDate: inDays(90) }));
     await probe('tasks', 'المشرف يضيف مهمة', 'invalid', add('sup', { title: 'Supervisor task' }));
     await probe('tasks', 'طالبة من خارج الفريق تضيف مهمة', 'invalid', add('outsider', { title: 'Outsider task' }));
@@ -367,7 +369,7 @@ describe('Tammha system flow check', () => {
     const docId = doc.body.id;
     await probe('documents', 'رفع ملف تنفيذي .exe', 'invalid', upload('member', Buffer.from('MZ fake exe'), 'virus.exe', 'application/octet-stream'));
     await probe('documents', 'رفع ملف فاضي (0 بايت)', 'invalid', upload('member', Buffer.alloc(0), 'empty.pdf', 'application/pdf'));
-    await probe('documents', 'ملف نصي متنكر باسم PDF', 'illogical', upload('member', Buffer.from('just text, not a pdf'), 'fake.pdf', 'application/pdf'));
+    await probe('documents', 'ملف نصي باسم .pdf (مسموح: كل الملفات ما عدا البرامج التنفيذية)', 'valid', upload('member', Buffer.from('just text, not a pdf'), 'fake.pdf', 'application/pdf'));
     await probe('documents', 'طالبة من خارج الفريق ترفع ملف للمشروع', 'invalid', upload('outsider', DOC_PDF, 'x.pdf', 'application/pdf'));
     await probe('documents', 'طالبة من خارج الفريق تحذف الملف', 'invalid', () => http().delete(`${API}/documents/${docId}`).set(as('outsider')));
     const fb = (k: string, body: Record<string, unknown>) => () => http().post(`${API}/feedback`).set(as(k)).send(body);
@@ -390,6 +392,9 @@ describe('Tammha system flow check', () => {
     await probe('meetings', 'تاريخ اجتماع بصيغة غلط', 'invalid', add('sup', { scheduledAt: 'tomorrow' }));
     await probe('meetings', 'مشرف مو مشرف المشروع يجدول اجتماع', 'invalid', add('sup2', { scheduledAt: inDays(2) }));
     await probe('meetings', 'طالبة من خارج الفريق تجدول اجتماع', 'invalid', add('outsider', { scheduledAt: inDays(2) }));
+    const after = new Date(new Date(meeting.body.scheduledAt ?? inDays(2)).getTime() + 30 * 60_000).toISOString();
+    await probe('meetings', 'اجتماع يبدأ مباشرة بعد نهاية الاجتماع الأول', 'valid', add('sup', { scheduledAt: after }));
+    await probe('meetings', 'اجتماع يتداخل مع نص الاجتماع الأول', 'illogical', add('sup', { scheduledAt: new Date(new Date(meeting.body.scheduledAt ?? inDays(2)).getTime() + 15 * 60_000).toISOString() }));
     await probe('meetings', 'اجتماعين بنفس الوقت للمشروع', 'illogical', add('sup', { scheduledAt: meeting.body.scheduledAt ?? inDays(2) }));
     await probe('meetings', 'طالبة من خارج الفريق تلغي الاجتماع', 'invalid', () => http().post(`${API}/meetings/${meeting.body.id}/cancel`).set(as('outsider')));
   });

@@ -53,6 +53,11 @@ export const STAGE_ORDER_BY: Prisma.MilestoneOrderByWithRelationInput[] = [
   { id: 'asc' },
 ];
 
+/** Earliest project date accepted (older dates are typing mistakes). */
+const PROJECT_DATE_MIN = new Date('2015-01-01T00:00:00.000Z');
+/** Latest project date accepted, in years from today. */
+const PROJECT_DATE_MAX_YEARS_AHEAD = 10;
+
 @Injectable()
 export class ProjectsService {
   constructor(
@@ -82,7 +87,14 @@ export class ProjectsService {
     }
     // the creator becomes the team LEADER: a university identity is required
     assertUniversityIdentity(user);
-    this.assertDateRange(this.toDate(dto.startDate), this.toDate(dto.endDate));
+    this.assertProjectDates(
+      {
+        startDate: this.toDate(dto.startDate),
+        endDate: this.toDate(dto.endDate),
+        expectedCompletionDate: this.toDate(dto.expectedCompletionDate),
+      },
+      { startDate: null, endDate: null, expectedCompletionDate: null },
+    );
 
     // A student can create several projects; each gets its own team with the creator
     // as LEADER, so teams, tasks, documents, meetings and permissions stay separate.
@@ -178,13 +190,19 @@ export class ProjectsService {
       data.startDate = this.toDate(dto.startDate);
     if (dto.endDate !== undefined) data.endDate = this.toDate(dto.endDate);
 
-    const nextStart =
-      dto.startDate !== undefined
-        ? this.toDate(dto.startDate)
-        : current.startDate;
-    const nextEnd =
-      dto.endDate !== undefined ? this.toDate(dto.endDate) : current.endDate;
-    this.assertDateRange(nextStart, nextEnd);
+    this.assertProjectDates(
+      {
+        startDate:
+          dto.startDate !== undefined ? this.toDate(dto.startDate) : undefined,
+        endDate:
+          dto.endDate !== undefined ? this.toDate(dto.endDate) : undefined,
+        expectedCompletionDate:
+          dto.expectedCompletionDate !== undefined
+            ? this.toDate(dto.expectedCompletionDate)
+            : undefined,
+      },
+      current,
+    );
 
     await this.prisma.project.update({ where: { id: projectId }, data });
     return this.buildWorkspace(projectId, user);
@@ -516,14 +534,49 @@ export class ProjectsService {
     return value ? new Date(value) : null;
   }
 
-  private assertDateRange(start: Date | null, end: Date | null) {
-    if (start && end && end < start) {
-      throw new BadRequestException(
-        workspaceError(
-          E.INVALID_DATE_RANGE,
-          'endDate must not be before startDate',
-        ),
-      );
+  /**
+   * Project dates must make sense together:
+   *  - a date that is being set lies between PROJECT_DATE_MIN and 10 years from now
+   *    (catches typos such as 1990 or 2076; dates already stored are not re-checked)
+   *  - endDate and expectedCompletionDate are not before startDate
+   */
+  private assertProjectDates(
+    changes: {
+      startDate?: Date | null;
+      endDate?: Date | null;
+      expectedCompletionDate?: Date | null;
+    },
+    current: {
+      startDate: Date | null;
+      endDate: Date | null;
+      expectedCompletionDate: Date | null;
+    },
+  ) {
+    const max = new Date();
+    max.setUTCFullYear(max.getUTCFullYear() + PROJECT_DATE_MAX_YEARS_AHEAD);
+    for (const [field, value] of Object.entries(changes)) {
+      if (value && (value < PROJECT_DATE_MIN || value > max)) {
+        throw new BadRequestException(
+          workspaceError(
+            E.DATE_OUT_OF_RANGE,
+            `${field} must be between ${PROJECT_DATE_MIN.getUTCFullYear()} and ${max.getUTCFullYear()}`,
+          ),
+        );
+      }
+    }
+    const pick = <K extends keyof typeof current>(k: K) =>
+      changes[k] !== undefined ? (changes[k] ?? null) : current[k];
+    const start = pick('startDate');
+    for (const field of ['endDate', 'expectedCompletionDate'] as const) {
+      const end = pick(field);
+      if (start && end && end < start) {
+        throw new BadRequestException(
+          workspaceError(
+            E.INVALID_DATE_RANGE,
+            `${field} must not be before startDate`,
+          ),
+        );
+      }
     }
   }
 }

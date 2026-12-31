@@ -131,6 +131,17 @@ describe('Meetings + LiveKit (integration, fake LiveKit credentials)', () => {
     db.notification.rows.filter((n: any) => n.userId === w.users[key].id);
   const meetingRow = (id: string) =>
     db.meeting.rows.find((m: any) => m.id === id)!;
+  /**
+   * Two live meetings of one project cannot overlap (MEETING_TIME_CONFLICT). Tests that
+   * reuse the same time slots close the earlier meetings first (marked COMPLETED).
+   */
+  const freeSchedule = (...keep: string[]) => {
+    for (const m of db.meeting.rows as any[]) {
+      if (!keep.includes(m.id) && !m.cancelledAt && m.status === 'SCHEDULED') {
+        m.status = 'COMPLETED';
+      }
+    }
+  };
   const schedule = (who: string, body: Record<string, unknown>) =>
     w
       .http()
@@ -412,6 +423,7 @@ describe('Meetings + LiveKit (integration, fake LiveKit credentials)', () => {
   describe('Update', () => {
     let id = '';
     beforeEach(async () => {
+      freeSchedule();
       id = (
         await schedule('alice', {
           title: 'Planning',
@@ -568,8 +580,50 @@ describe('Meetings + LiveKit (integration, fake LiveKit credentials)', () => {
   });
 
   // ------------------------------------------------------------------------
+  describe('Time conflicts (QA flow check)', () => {
+    it('two live meetings of a project cannot overlap; back-to-back is fine; a cancelled one frees the slot', async () => {
+      freeSchedule();
+      const first = await schedule('alice', {
+        title: 'Slot A',
+        scheduledAt: inMinutes(60 * 48),
+        durationMinutes: 30,
+      }).expect(201);
+      const start = new Date(first.body.scheduledAt).getTime();
+      const clash = await schedule('supA', {
+        title: 'Overlaps',
+        scheduledAt: new Date(start + 15 * MIN).toISOString(),
+      }).expect(409);
+      expect(clash.body.code).toBe('MEETING_TIME_CONFLICT');
+      const next = await schedule('bob', {
+        title: 'Right after',
+        scheduledAt: new Date(start + 30 * MIN).toISOString(),
+        durationMinutes: 30,
+      }).expect(201);
+      // moving the second meeting onto the first is refused too
+      const moved = await w
+        .http()
+        .patch(`${API}/meetings/${next.body.id}`)
+        .set(w.as('bob'))
+        .send({ scheduledAt: new Date(start + 10 * MIN).toISOString() })
+        .expect(409);
+      expect(moved.body.code).toBe('MEETING_TIME_CONFLICT');
+      await w
+        .http()
+        .post(`${API}/meetings/${first.body.id}/cancel`)
+        .set(w.as('alice'))
+        .send({})
+        .expect(200);
+      await schedule('supA', {
+        title: 'Takes the freed slot',
+        scheduledAt: new Date(start).toISOString(),
+        durationMinutes: 30,
+      }).expect(201);
+    });
+  });
+
   describe('Upcoming', () => {
     it('ongoing first, then soonest; window in days', async () => {
+      freeSchedule();
       const ongoing = (
         await schedule('alice', {
           title: 'Running now',
@@ -581,7 +635,7 @@ describe('Meetings + LiveKit (integration, fake LiveKit credentials)', () => {
       const ended = (
         await schedule('alice', {
           title: 'Finished',
-          scheduledAt: inMinutes(5),
+          scheduledAt: inMinutes(200),
           durationMinutes: 30,
         }).expect(201)
       ).body.id;
@@ -636,6 +690,7 @@ describe('Meetings + LiveKit (integration, fake LiveKit credentials)', () => {
       w.http().post(`${API}/meetings/${id}/token`).set(w.as(who));
 
     beforeAll(async () => {
+      freeSchedule();
       open = (
         await schedule('alice', {
           title: 'Join me',
@@ -646,10 +701,12 @@ describe('Meetings + LiveKit (integration, fake LiveKit credentials)', () => {
       privateMeeting = (
         await schedule('supA', {
           title: 'Alice only',
-          scheduledAt: inMinutes(5),
+          scheduledAt: inMinutes(300),
           participantIds: [w.users.alice.id],
         }).expect(201)
       ).body.id;
+      // same join window as "Join me" (set directly: the API refuses overlapping times)
+      meetingRow(privateMeeting).scheduledAt = new Date(Date.now() + 5 * MIN);
     });
 
     it('a participant gets a short-lived, room-scoped token signed with the server secret', async () => {
@@ -781,9 +838,10 @@ describe('Meetings + LiveKit (integration, fake LiveKit credentials)', () => {
       const c = (
         await schedule('alice', {
           title: 'Will cancel',
-          scheduledAt: inMinutes(5),
+          scheduledAt: inMinutes(600),
         }).expect(201)
       ).body.id;
+      meetingRow(c).scheduledAt = new Date(Date.now() + 5 * MIN);
       await w
         .http()
         .post(`${API}/meetings/${c}/cancel`)
@@ -828,6 +886,7 @@ describe('Meetings + LiveKit (integration, fake LiveKit credentials)', () => {
         .send({ content });
 
     it("students' notes are private; the supervisor's are shared read-only", async () => {
+      freeSchedule();
       const m = await schedule('alice', {
         title: 'Notes split',
         scheduledAt: inMinutes(30),
@@ -876,6 +935,7 @@ describe('Meetings + LiveKit (integration, fake LiveKit credentials)', () => {
     });
 
     it('a student without own notes still sees hasNotes when the supervisor wrote', async () => {
+      freeSchedule();
       const m = await schedule('alice', {
         title: 'Only supervisor notes',
         scheduledAt: inMinutes(30),
@@ -906,6 +966,7 @@ describe('Meetings + LiveKit (integration, fake LiveKit credentials)', () => {
   // ------------------------------------------------------------------------
   describe('End for everyone (QA review 2)', () => {
     it('only the organiser ends it (QA 46); then nobody can join', async () => {
+      freeSchedule();
       const m = await schedule('alice', {
         title: 'End me',
         scheduledAt: inMinutes(2),

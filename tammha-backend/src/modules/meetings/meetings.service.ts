@@ -132,6 +132,11 @@ export class MeetingsService {
       members,
       user.id,
     );
+    await this.assertNoOverlap(
+      project.id,
+      scheduledAt,
+      dto.durationMinutes ?? MEETING_LIMITS.DEFAULT_DURATION,
+    );
 
     const id = await this.prisma.$transaction(async (tx) => {
       const meeting = await tx.meeting.create({
@@ -187,6 +192,15 @@ export class MeetingsService {
       const next = this.futureDate(dto.scheduledAt);
       if (next.getTime() !== current.scheduledAt.getTime())
         data.scheduledAt = next;
+    }
+
+    if ('scheduledAt' in data || 'duration' in data) {
+      await this.assertNoOverlap(
+        current.projectId,
+        (data.scheduledAt as Date | undefined) ?? current.scheduledAt,
+        (data.duration as number | undefined) ?? current.duration,
+        meetingId,
+      );
     }
 
     let added: string[] = [];
@@ -537,6 +551,42 @@ export class MeetingsService {
       );
     }
     return date;
+  }
+
+  /** Two live meetings of the same project cannot overlap in time. */
+  private async assertNoOverlap(
+    projectId: string,
+    start: Date,
+    durationMinutes: number,
+    exceptId?: string,
+  ) {
+    const end = start.getTime() + durationMinutes * 60_000;
+    const nearby = await this.prisma.meeting.findMany({
+      where: {
+        projectId,
+        cancelledAt: null,
+        status: { in: [MeetingStatus.SCHEDULED, MeetingStatus.ONGOING] },
+        scheduledAt: {
+          gte: new Date(start.getTime() - MEETING_LIMITS.MAX_DURATION * 60_000),
+          lt: new Date(end),
+        },
+      },
+      select: { id: true, scheduledAt: true, duration: true },
+    });
+    const clash = nearby.find(
+      (m) =>
+        m.id !== exceptId &&
+        m.scheduledAt.getTime() + m.duration * 60_000 > start.getTime(),
+    );
+    if (clash) {
+      throw new ConflictException(
+        err(
+          'MEETING_TIME_CONFLICT',
+          'This project already has a meeting at that time',
+          { meetingId: clash.id, scheduledAt: clash.scheduledAt },
+        ),
+      );
+    }
   }
 
   /** Readable projects of the user (students: own; supervisors: supervised). */

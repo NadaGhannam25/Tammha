@@ -47,6 +47,7 @@ export class RegisterDto {
   @IsOptional()
   @Trim()
   @IsString()
+  @IsNotEmpty({ message: 'firstName must not be empty' })
   @MaxLength(128)
   firstName?: string;
 
@@ -54,6 +55,7 @@ export class RegisterDto {
   @IsOptional()
   @Trim()
   @IsString()
+  @IsNotEmpty({ message: 'lastName must not be empty' })
   @MaxLength(128)
   lastName?: string;
 

@@ -1,5 +1,16 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
-import { Milestone, MilestoneStatus, Prisma, TaskStatus } from '@prisma/client';
+import {
+  BadRequestException,
+  ConflictException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import {
+  Milestone,
+  MilestoneStatus,
+  Prisma,
+  Project,
+  TaskStatus,
+} from '@prisma/client';
 import { PrismaService } from '@/prisma/prisma.service';
 import { AuthUser } from '@common/types/auth-user.type';
 import { WorkspaceAccessService } from '@common/workspace/workspace-access.service';
@@ -41,12 +52,15 @@ export class MilestonesService {
       user,
       dto.projectId,
     );
+    const dueDate = new Date(dto.dueDate);
+    assertWithinProject(project, dueDate);
+    await this.assertOrderFree(project.id, dto.order ?? null);
     const milestone = await this.prisma.milestone.create({
       data: {
         projectId: project.id,
         title: dto.title,
         description: dto.description || null,
-        dueDate: new Date(dto.dueDate),
+        dueDate,
         status: dto.status ?? MilestoneStatus.PENDING,
         sortOrder: dto.order ?? null,
         createdById: user.id,
@@ -98,7 +112,14 @@ export class MilestonesService {
     dto: UpdateMilestoneDto,
   ): Promise<MilestoneViewDto> {
     const current = await this.getOrThrow(milestoneId);
-    await this.access.assertLeaderOfProject(user, current.projectId);
+    const project = await this.access.assertLeaderOfProject(
+      user,
+      current.projectId,
+    );
+    if (dto.dueDate) assertWithinProject(project, new Date(dto.dueDate));
+    if (dto.order !== undefined && dto.order !== current.sortOrder) {
+      await this.assertOrderFree(project.id, dto.order ?? null, milestoneId);
+    }
 
     const data: Prisma.MilestoneUpdateInput = {};
     if (dto.order !== undefined) data.sortOrder = dto.order;
@@ -114,6 +135,31 @@ export class MilestonesService {
     });
     const progress = await this.progressFor([milestoneId]);
     return this.toView(milestone, progress.get(milestoneId) ?? emptyProgress());
+  }
+
+  /** Two stages of the same project cannot share a position. */
+  private async assertOrderFree(
+    projectId: string,
+    order: number | null,
+    exceptId?: string,
+  ) {
+    if (order === null) return;
+    const taken = await this.prisma.milestone.findFirst({
+      where: {
+        projectId,
+        sortOrder: order,
+        ...(exceptId ? { id: { not: exceptId } } : {}),
+      },
+      select: { id: true },
+    });
+    if (taken) {
+      throw new ConflictException(
+        workspaceError(
+          E.MILESTONE_ORDER_TAKEN,
+          `Another stage of this project already has position ${order}`,
+        ),
+      );
+    }
   }
 
   /** Deletes the milestone. Its tasks are kept and simply lose the milestone link. */
@@ -279,4 +325,23 @@ function emptyProgress(): MilestoneProgressDto {
     overdueTasks: 0,
     percent: 0,
   };
+}
+
+/** Grace for date-only project ends compared with stage due times (whole last day). */
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** A stage cannot be due after the project ends (endDate, else expected completion). */
+function assertWithinProject(
+  project: Pick<Project, 'endDate' | 'expectedCompletionDate'>,
+  dueDate: Date,
+) {
+  const end = project.endDate ?? project.expectedCompletionDate;
+  if (end && dueDate.getTime() > end.getTime() + DAY_MS) {
+    throw new BadRequestException(
+      workspaceError(
+        E.MILESTONE_AFTER_PROJECT_END,
+        'A stage cannot be due after the project end date',
+      ),
+    );
+  }
 }
