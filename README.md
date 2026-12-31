@@ -75,8 +75,6 @@ The AI service summarizes university graduation project handbooks and suggests t
 
 The platform uses external Google Gemini models through an API. It does not train or claim ownership of those models.
 
---
-
 - The frontend handles the browser interface and sends requests to the backend.
 - The backend validates inputs, authenticates users, enforces authorization, and processes application logic.
 - Prisma provides structured access to PostgreSQL and manages database schema migrations.
