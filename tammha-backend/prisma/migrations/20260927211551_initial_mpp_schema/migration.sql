@@ -171,7 +171,7 @@ CREATE TABLE "milestones" (
     CONSTRAINT "milestones_pkey" PRIMARY KEY ("id")
 );
 
--- CreateTable
+
 CREATE TABLE "tasks" (
     "id" TEXT NOT NULL,
     "title" TEXT NOT NULL,
@@ -192,7 +192,7 @@ CREATE TABLE "tasks" (
     CONSTRAINT "tasks_pkey" PRIMARY KEY ("id")
 );
 
--- CreateTable
+
 CREATE TABLE "documents" (
     "id" TEXT NOT NULL,
     "title" TEXT NOT NULL,
@@ -210,7 +210,7 @@ CREATE TABLE "documents" (
     CONSTRAINT "documents_pkey" PRIMARY KEY ("id")
 );
 
--- CreateTable
+
 CREATE TABLE "document_versions" (
     "id" TEXT NOT NULL,
     "documentId" TEXT NOT NULL,
@@ -221,7 +221,7 @@ CREATE TABLE "document_versions" (
     CONSTRAINT "document_versions_pkey" PRIMARY KEY ("id")
 );
 
--- CreateTable
+
 CREATE TABLE "comments" (
     "id" TEXT NOT NULL,
     "taskId" TEXT NOT NULL,
