@@ -64,14 +64,12 @@ export class SupabaseStorageService {
     if (error) throw this.failure('upload', error);
   }
 
-  /** Removes the given objects in one request. */
   async remove(storagePaths: string[]): Promise<void> {
     if (storagePaths.length === 0) return;
     const { error } = await this.bucket.remove(storagePaths);
     if (error) throw this.failure('delete', error);
   }
 
-  /** One signed URL (valid SIGNED_URL_TTL_SECONDS). */
   async createSignedUrl(storagePath: string): Promise<string> {
     const { data, error } = await this.bucket.createSignedUrl(
       storagePath,
@@ -81,7 +79,6 @@ export class SupabaseStorageService {
     return data.signedUrl;
   }
 
-  /** Signed URLs for many paths in ONE request, returned in the same order. */
   async createSignedUrls(storagePaths: string[]): Promise<string[]> {
     if (storagePaths.length === 0) return [];
     const { data, error } = await this.bucket.createSignedUrls(
@@ -106,7 +103,6 @@ export class SupabaseStorageService {
     operation: 'upload' | 'delete' | 'sign',
     error: { message?: string } | null,
   ) {
-    // Only the operation and Supabase's message are logged (no key, no file contents).
     this.logger.error(
       `Storage ${operation} failed: ${error?.message ?? 'unknown error'}`,
     );
