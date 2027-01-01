@@ -11,21 +11,10 @@ import {
 } from '@common/workspace/workspace-errors';
 import { SIGNED_URL_TTL_SECONDS } from './document-files';
 
-/**
- * The only bucket the API uses. PRIVATE: files are reachable only through
- * short-lived signed URLs. Never taken from client input.
- */
 export const DOCUMENTS_BUCKET = 'project-documents';
 
-/**
- * Upper bound for one Storage request (upload of up to 25 MB, delete, signing).
- * Without it a stalled connection would keep the API request open for minutes;
- * an aborted request becomes the usual 503 STORAGE_ERROR (and a failed deletion
- * is retried through storage_pending_deletions).
- */
 export const STORAGE_REQUEST_TIMEOUT_MS = 120_000;
 
-/** `fetch` that aborts after `timeoutMs`, keeping any caller-provided signal. */
 export function fetchWithTimeout(
   timeoutMs: number,
   baseFetch: typeof fetch = fetch,
@@ -39,18 +28,12 @@ export function fetchWithTimeout(
   };
 }
 
-/**
- * Server-side access to Supabase Storage with the SECRET key (SUPABASE_SECRET_KEY).
- * The key never leaves this class: it is not logged and never part of a response.
- * Supabase error details are logged server-side; clients get a generic message.
- */
 @Injectable()
 export class SupabaseStorageService {
   private readonly logger = new Logger(SupabaseStorageService.name);
   private readonly client: SupabaseClient;
 
   constructor(configService: ConfigService) {
-    // Presence and format are validated at startup by validateEnv (src/config/env.validation.ts).
     this.client = createClient(
       configService.getOrThrow<string>('SUPABASE_URL'),
       configService.getOrThrow<string>('SUPABASE_SECRET_KEY'),
@@ -69,7 +52,6 @@ export class SupabaseStorageService {
     return this.client.storage.from(DOCUMENTS_BUCKET);
   }
 
-  /** Uploads a new object. Never overwrites (upsert: false). */
   async upload(
     storagePath: string,
     file: Buffer,
